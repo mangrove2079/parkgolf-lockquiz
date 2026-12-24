@@ -1,10 +1,10 @@
-# 🔐 파크골프 자격증 잠금퀴즈 (KHS_LAB)
+# ⛳ 파크퀴즈 (파크골프 자격증 문제은행)
 
-> 잠금화면처럼 매일 푸는 **파크골프 지도사 2급 · 지도사 1급 · 심판 · 생활스포츠지도사 2급 · 노인스포츠지도사 · 유소년스포츠지도사** 문제은행 앱
+> **시험에 집중! 파크퀴즈** — 파크골프 814문항 + 생체·노인·유소년 필기 9과목 4지선다 180문항 + 국가자격 구술·실기 연습 43문항 = **총 1,037문항**
 
 - 앱 ID: `com.khslab.parkgolflockquiz`
-- 앱 이름(런처): `파크퀴즈` · 문서·스토어 제목: `파크골프 자격증 잠금퀴즈`
-- 버전: `1.0.0` (v2 빌드: 네이티브 한국어 읽어주기)
+- 앱 이름(런처): **`파크퀴즈`** · 패키지 문서 제목: `파크퀴즈 — 파크골프 자격증 문제은행`
+- 버전: **`4.0.0`** (v4: 정직한 과목 개편 · 생체 필기 4지선다 180문항 · 공식 기출 다운로드 탭 · TTS 자동 정지 훅)
 - 배포 형태: **Capacitor 6.2.4** 안드로이드 앱 + **단일 실행 HTML**(외부 CDN 0, 100% 오프라인)
 - 문의: `khslab@naver.com`
 
@@ -12,212 +12,134 @@
 
 ## 1. 어떤 앱인가요?
 
-워드빗(WordBit)처럼 **잠금화면을 닮은 풀스크린 UX**로 매일 정해진 문제를 풀게 해 주는 학습 앱입니다.
-Play Store 심사 리스크가 큰 `SYSTEM_ALERT_WINDOW`(다른 앱 위에 표시) · 강제 잠금화면 오버레이 권한은 **일절 쓰지 않습니다.**
-대신 **풀스크린 잠금화면 UX + 밀어서 해제 + 정해진 시간 로컬 알림(탭하면 오늘의 1문제 잠금화면이 바로 열림)** 방식입니다.
+파크골프 지도자·심판·구술 시험과 **생활스포츠지도사 2급 · 노인스포츠지도사 · 유소년스포츠지도사** 필기 시험을 한 앱에서 준비하는 문제은행 앱입니다.
+`SYSTEM_ALERT_WINDOW`(다른 앱 위에 표시) · 강제 잠금화면 오버레이 권한은 **일절 쓰지 않습니다.** 풀스크린 퀴즈 UX + 밀어서 해제 + 정해진 시간 로컬 알림(탭하면 오늘의 1문제가 바로 열림) 방식입니다.
 
-### 화면 3개
-1. **🔒 잠금 퀴즈** — 실시간 큰 디지털 시계(`HH:MM`)·날짜·오늘 목표 진행률(`3 / 10 문제`)·연속 학습일(`🔥 N일째`) / 큰 문제 카드(유형·분야 배지) / OX는 큰 `O`·`X` 버튼, 단답은 입력+`정답 확인`+자가 채점(`알았음`/`헷갈림`), 구술은 `구술 · 면접` 전용 UX(생각 시간 30초 타이머 → `모범 답안 · 핵심 키워드 보기` → `합격 감!`/`다시 연습`) / 피드백의 `🔊 해설 듣기`·`🔊 모범 답안 듣기`(읽어주기 텍스트 정제: HTML·이모지 제거, OX→오 엑스) / 하단 `☆ 복습함`·`🔊 읽어주기(Android 네이티브 TTS → Web Speech 폴백 · 버튼으로 정지)`·`✗ 오답 노트` / 카드 왼쪽 스와이프 또는 **밀어서 잠금 해제** 바(탭도 가능)
-2. **📚 복습 · 문제은행** — 유형 필터(`전체·OX·단답·구술 · 면접`) + 분야(트랙) 필터 6종 + `오답 노트`·`즐겨찾기`·키워드 검색 / 정답률·완료율 통계 바 / `▶ 오답 노트 다시 풀기`·`▶ 즐겨찾기 복습` / **60초 OX 타임어택**(콤보 보너스 최대 +20, 최고 기록 저장) / 문제 목록(정답·해설 펼치기, ▶ 풀기, ☆ 복습함)
-3. **⏰ 알림 · 설정** — 하루 목표(`5/10/20/30문제`), 알림 시간 최대 3개 ON/OFF(`@capacitor/local-notifications`), 야간 다크(OLED)·에메랄드·크림 라이트 테마, 글자 크기 3단계(`보통·크게·아주 크게`), 국가자격증 공식 기출·일정 링크 카드(`sqms.kspo.or.kr`), `khslab@naver.com` 문의, **학습 기록 JSON 백업·복원**
+### 하단 탭 5개
+1. **🔒 잠금 퀴즈** — 실시간 큰 시계·날짜·오늘 목표 진행률·연속 학습일 / 오늘의 문제 카드(OX·단답·구술·**4지선다**) / 해설·모범 답안 읽어주기(Android 네이티브 TTS → Web Speech 폴백) / ☆ 복습함 · ✗ 오답 노트 / 밀어서 잠금 해제
+2. **📚 파크골프** — 파크골프 814문항 문제은행. **실제 출처·과목 기준의 정직한 트랙 탭** `전체 814 · 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294 · 📖 파크구술 235` + 유형 필터(OX·단답·구술) + 오답 노트/즐겨찾기 + 키워드 검색 + 통계 + 60초 OX 타임어택
+3. **📝 생체 필기** — **생체·노인·유소년 필기 9과목 4지선다 180문항**(과목별 20문항) + 국가자격 구술·실기 연습 43문항 분리. 4지선다 카드: 보기 ①~④ 버튼(최소 높이 48px) → 정답 초록/오답 빨강 → 해설 → 다음 문제 흐름
+4. **📥 공식 기출** — 국민체육진흥공단 체육지도자 자격검정원 **필기시험 문제·정답 게시판**(2026년도 문제지·최종정답 PDF 무료) · 공식 홈페이지 · 연간 일정 · 자격제도 안내 / **대한파크골프협회 자격증 안내 · 공식 홈페이지** / 저작권 안내. 모든 링크는 새 창(외부 브라우저)으로 열립니다.
+5. **⏰ 설정** — 하루 목표(5/10/20/30), 알림 시간 최대 3개, 다크/라이트 테마, 글자 크기 3단계, 학습 기록 JSON 백업·복원, 문의
 
 ### 테마
 - 딥에메랄드 `#0B3D2E` · 골드 `#D4AF37` · 크림 `#F8F4E8`
-- `html[data-theme]` 로 **야간 다크(OLED `#04090A`)** ↔ **에메랄드·크림 라이트** 전환
-- `html[data-font]` 로 글자 크기 3단계(`normal` 16px · `large` 18.5px · `xlarge` 21px)
+- `html[data-theme]` 야간 다크(OLED `#04090A`) ↔ 에메랄드·크림 라이트
+- `html[data-font]` 글자 크기 3단계(`normal` 16px · `large` 18.5px · `xlarge` 21px)
 
 ---
 
-## 2. 문항 구성 (총 857문항 · 100% 오프라인 내장 — 2026 공식규정 반영)
+## 2. 문항 구성 (총 1,037문항 · 100% 오프라인 내장)
 
 | 구분 | 수량 | 비고 |
 |---|---:|---|
-| 파크골프 문제은행 | 814 | 2026-12-24 출처 정리 + 2026.07.14 검정규정 팩트체크 반영 후 `data/cert_bank_900.json` (OX 294 · 단답 285 · 구술 235) — 질문·정답·해설·포인트 그대로 탑재 |
-| 국가자격 연습 | 43 | 생활스포츠지도사 2급 14 · 노인스포츠지도사 15 · 유소년스포츠지도사 14 (OX 6·단답 5·구술 3/4/3) |
-| **합계** | **857** | OX 312 · 단답 300 · 구술·면접 245 |
+| 파크골프 문제은행 | 814 | `data/cert_bank_900.json` — 2026-12-24 출처 정리 + 2026.07.14 검정규정 팩트체크 반영 후 원문 그대로 보존 (OX 294 · 단답 285 · 구술 235) |
+| 생체·노인·유소년 필기 4지선다 | 180 | `data/written_bank.json` — 9과목 × 20문항, 실제 기출 수준 자체 제작 |
+| 국가자격 구술·실기 연습 | 43 | `data/national_tracks.json` — 생활 14 · 노인 15 · 유소년 14 (OX 18 · 단답 15 · 구술 10) |
+| **합계** | **1,037** | OX 312 · 단답 300 · 구술·면접 245 · 4지선다 180 |
 
-### 분야(트랙) 필터 — 잠금 퀴즈 · 복습 문제은행 공통
-| 트랙 | 문항 수 | 매핑 |
+### 2-1. 파크골프 정직한 트랙 (실제 출처·과목 기준)
+| 탭/트랙 | 문항 수 | 내용 |
 |---|---:|---|
-| 전체 | 857 | 전체 문제은행 |
-| **파크골프 지도사 2급** | 370 | `지도자` 222 + 기초 `경기규칙` 148 |
-| **파크골프 지도사 1급** | 150 | 심화 `경기규칙` 150 (유형별 상위 50문항) |
-| **파크골프 심판** | 294 | `심판` 294 |
-| **생활스포츠지도사 2급** | 14 | 자체 핵심 연습 · 저작권 준수 |
-| **노인스포츠지도사** | 15 | 자체 핵심 연습 · 저작권 준수 |
-| **유소년스포츠지도사** | 14 | 자체 핵심 연습 · 저작권 준수 |
+| 전체 | 814 | 파크골프 문제은행 전체 |
+| **기초 규칙** | 148 | `경기규칙` 기초 100+100+98 중 심화 150을 제외한 148 |
+| **심화 규칙·판정** | 150 | `경기규칙` 유형별 심화 점수 상위 50문항 (OX 50 · 단답 50 · 구술 50) |
+| **지도자** | 222 | `지도자` 과목 전체 (OX 95 · 단답 86 · 구술 41) |
+| **심판** | 294 | `심판` 과목 전체 (OX 99 · 단답 99 · 구술 96) |
+| **📖 파크구술** | 235 | 파크골프 814 중 `type === 'oral'` 전체를 모아 보는 전용 탭/필터 |
 
-> ⚠️ **저작권 준수**: 국민체육진흥공단 스포츠지도사(`sqms.kspo.or.kr`) 기출 PDF 원문은 전재하지 않았습니다.
-> 2026-12-24 사용자 지시로 `KHS_LAB`·`KHS`·`국민건강안전연구소`·`스포츠안전재단`·`안전교실`·`EP.` 키워드가 붙은 문항 80개(파크골프 78 + 국가자격 2: `nlife-or4`·`nyouth-or4`)를 제외했습니다. `scripts/build.py` 가 출처 정리 가드로 잔존 0건을 강제합니다.
-> 같은 날 팩트체크(`downloads/parkgolf-865-factcheck-report.md`) ⚠️ 56건을 반영해 **삭제 8문항**(`ox219`·`ox231`·`ox254`·`sh205`·`sh206`·`sh244`·`or124`·`or184` — 근거 조항 소멸)과 **수정 48문항**(`ox247` 정답 O 교정, 2026.07.14 검정규정 수치·요건, 상충 해설 병기, `or57` 공 교체 제외)을 적용했습니다. 파크골프 문제은행 822 → 814문항.
-> 국가자격 43문항은 일반 체육·스포츠지도 원리와 공개 안내(예: 실기·구술 각각 만점의 70% 이상 합격)를 바탕으로 만든 **자체 연습 문항**이며, 앱 안에 `자체 핵심 연습 · 저작권 준수` 배지와 공식 링크가 붙습니다.
-> 공식 기출·일정은 설정 화면 링크(또는 아래)에서 확인하세요.
-> - https://sqms.kspo.or.kr/main/main.kspo
-> - https://sqms.kspo.or.kr/info/licenseInfo.kspo
-> - https://sqms.kspo.or.kr/info/schedPlan.kspo
+> ⚠️ **정직 안내**: 협회가 1·2급 기출문제를 별도 PDF로 공개하지 않으므로, 기존의 `지도사 1급/2급` 라벨을 없애고 **공식 규정·검정지침 원문을 과목별로 정리한 학습 문제은행**임을 앱 안에 표시합니다.
 
-### 잠금 퀴즈 데일리 큐 규칙
-- 날짜 + 분야 시드(seed)로 매일 같은 문제 세트를 뽑습니다(OX 50% · 단답 30% · 구술·면접 20%, 패턴으로 섞음).
-- 분야를 바꾸면 그 분야의 오늘 큐가 새로 시작되고, 이전 분야의 오늘 진행률은 날짜별로 따로 보존됩니다.
-- 목표를 다 채우면 `🎉 오늘 목표 달성!` 배너가 뜨고 **보너스 문제**(`+1 보너스`)로 계속 풀 수 있습니다.
-- 정답 처리하면 오답 노트에서 빠지고, 틀리면 오답 노트에 담깁니다. 연속 학습일은 그날 첫 문제를 풀면 이어집니다.
+### 2-2. 생체 · 노인 · 유소년 필기 9과목 4지선다 (과목별 20문항 = 180)
+| 과목 | 트랙 | 수 |
+|---|---|---:|
+| 스포츠교육학 · 한국체육사 · 운동역학 · 운동생리학 · 스포츠사회학 · 스포츠심리학 · 스포츠윤리 | 공통 7과목 (`life`) | 140 |
+| 노인체육론 (노인스포츠지도사 필수) | `senior` | 20 |
+| 유아체육론 (유소년스포츠지도사 필수) | `youth` | 20 |
+
+- 각 문항: `id` · `subject` · `track` · `q` · `choices`(4개) · `ans`(0~3) · `exp`(핵심 개념 1~2줄 해설) · `ref` · `src` = `체육지도자 필기 핵심 개념 · 자체 제작 4지선다`
+- 실제 KSPO 필기 기출 수준(학자·이론·용어·원리 + 헷갈리는 유사 개념 오답 선지)으로 출제하고, 확실한 학술 정설만 담았습니다. 정답 위치는 과목별로 균형 배치했습니다.
+- **공식 기출 원문이 아니며**, 공식 문제지·최종정답 PDF는 `https://sqms.kspo.or.kr/exam/wrQnaList.kspo` 에서 무료로 내려받습니다.
+
+### 2-3. 공식 기출·자격 링크 (모두 새 창 · `target="_blank" rel="noopener noreferrer"`)
+- 국민체육진흥공단 체육지도자 자격검정원 필기시험 문제·정답: https://sqms.kspo.or.kr/exam/wrQnaList.kspo
+- 스포츠지도사 공식 홈페이지: https://sqms.kspo.or.kr/main/main.kspo
+- 연간 일정 계획: https://sqms.kspo.or.kr/info/schedPlan.kspo
+- 자격제도 안내: https://sqms.kspo.or.kr/info/licenseInfo.kspo
+- 대한파크골프협회 자격증 안내: https://www.kpga7330.com/park-golf/certification
+- 대한파크골프협회 공식 홈페이지: https://www.kpga7330.com/
+
+> ⚠️ **저작권 준수**: 공식 기출 PDF 원문은 전재하지 않았습니다. `KHS_LAB`·`KHS`·`국민건강안전연구소`·`스포츠안전재단`·`안전교실`·`EP.` 키워드가 붙은 문항은 0건이며 `scripts/build.py` 가 빌드 시 강제합니다. 팩트체크 삭제 8문항(`ox219`·`ox231`·`ox254`·`sh205`·`sh206`·`sh244`·`or124`·`or184`)은 미포함입니다.
+
+### 2-4. 잠금 퀴즈 데일리 큐 규칙
+- 날짜 + 분야 시드로 매일 같은 문제 세트를 뽑습니다. 이용 가능한 유형에만 가중치(OX 4 · 단답 3 · 구술 2 · 4지선다 4)를 두고 최소 1문제씩, 가중 라운드 로빈으로 섞습니다.
+- 전체 분야(목표 10)면 OX 3 · 4지선다 3 · 단답 2 · 구술 2 형태로 매일 4유형이 모두 나옵니다. 생체 필기 트랙은 4지선다만, 파크구술 트랙은 구술만 나옵니다.
+- 목표를 다 채우면 `🎉 오늘 목표 달성!` 배너와 보너스 문제가 이어집니다.
 
 ---
 
 ## 3. 만드는 방법 (빌드)
 
-### 3-1. 단일 실행 HTML (바로 열어 보기)
+### 3-1. 필기 문제은행 재생성
+```bash
+python3 scripts/make_written_bank.py   # scripts/written_src/*.json → data/written_bank.json (검증 포함)
+```
+- 과목별 원본: `scripts/written_src/{ped,hist,bio,phy,soc,psy,eth,old,kid}.json` (과목별 20문항)
+- 스크립트가 보기 4개·중복·정답 인덱스·해설·금지 출처를 검증하고, 정답 위치를 과목별로 균형 있게 회전합니다(수치 오름차순 보기는 유지).
+
+### 3-2. 단일 실행 HTML
 ```bash
 python3 scripts/build.py
 ```
-- 결과: `downloads/parkgolf-lockquiz.html` (외부 CDN 0, 파일 하나로 오프라인 동작)
-- 문항 데이터는 `<script id="bankData" type="application/json">` 안에 내장됩니다.
-- 소스: `src/index.html` + `src/style.css` + `src/app.js` → `www/index.html` / `downloads/parkgolf-lockquiz.html`
+- 결과: `www/index.html`(Capacitor), `downloads/parkgolf-lockquiz.html`(단일 실행 HTML), `data/bank_stats.json`
+- 소스: `src/index.html` + `src/style.css` + `src/app.js`
 
-### 3-2. 아이콘 재생성
+### 3-3. 아이콘 재생성 (커스텀 3D 자물쇠 — 변경 없음)
 ```bash
 python3 scripts/make-icons.py
 ```
-- 3D 에메랄드·골드 자물쇠 + 골프공: `resources/icon.png`(1024), `icon-foreground.png`, `icon-background.png`, `www/icon-192.png`·`icon-512.png`·`icon-maskable-512.png`, `downloads/parkgolf-lockquiz-icon-1024.png`
 
-### 3-3. 국가자격 연습 문항 수정
+### 3-4. 자동 테스트 · 패키지 검증 · 스크린샷
 ```bash
-python3 scripts/make_national_tracks.py   # data/national_tracks.json 재생성
-python3 scripts/build.py                  # HTML 재빌드
+/workspace/.tools/nodejs/nodejs/bin/node tests/test_lockquiz.js   # jsdom 기능 테스트
+python3 scripts/verify-package.py                                  # 패키지 무결성 점검
+/workspace/.tools/nodejs/nodejs/bin/node tests/screenshot.cjs      # headless Chrome 390×844 → screenshots/v4-*.png
 ```
-
-### 3-4. 자동 테스트 · 패키지 검증
-```bash
-# jsdom 기능 테스트 (319개 체크)
-/workspace/.tools/nodejs/nodejs/bin/node tests/test_lockquiz.js
-# 패키지 무결성 점검
-python3 scripts/verify-package.py
-```
-- jsdom 테스트 항목: 857문항 전수 무결성(cert 814문항 100% 동일성 · 금지 출처 키워드 0건 · 팩트체크 삭제 8문항 미포함) · OX/단답/구술 풀이 · 자가 채점 · 오답 노트 · 복습함 · 스트릭 · 네이티브 TTS 스텁 호출·정지·옵션(ko-KR 0.95/1.0/ambient)·Web Speech 폴백·텍스트 정제(OX→오 엑스·HTML/이모지 제거)·해설/모범 답안 읽기 · 복습/문제은행 필터(유형 4 × 트랙 7 × 모드 3)·검색·통계 · 연습 플레이어 · 60초 OX 타임어택(콤보·최고 기록) · 알림 설정 저장 + 네이티브 플러그인 스텁 호출 · 다크/라이트/글씨 3단계 · JSON 백업/복원 3단 경로 · 잠금 분야 시트 · 목표 달성·보너스 · localStorage 영속성.
+- jsdom 테스트: 1,037문항 전수 무결성(cert 814 100% 동일 · 필기 180 JSON 일치 · 금지 출처 0 · 트랙 분포) · OX/단답/구술/**4지선다** 풀이(정오답 색·해설·다음 문제) · 자가 채점 · 오답 노트 · 복습함 · 스트릭 · 네이티브 TTS 스텁·정지·옵션·폴백·텍스트 정제 · **읽어주기 자동 정지(visibilitychange·pagehide·appStateChange·탭 전환·문제 전환)** · 파크골프 문제은행(정직한 6트랙·파크구술 235·필터·검색·통계) · 생체 필기 9과목(과목 필터·4지선다 풀기·구술·실기 연습 43) · 공식 기출 링크 6개(새 창·noopener) · 타임어택 · 알림 설정 · 테마/글씨 · JSON 백업/복원 · 잠금 분야 시트 8개 · 목표 달성·보너스 · localStorage 영속성.
+- 스크린샷: `screenshots/v4-01-home.png` ~ `v4-13-written-light.png` (홈, 분야 시트, 파크 문제은행, 파크구술, 기초 규칙, 생체 필기 9과목, 4지선다 정오답·해설, 공식 기출, 라이트).
 
 ---
 
-## 4. GitHub 저장소 → APK 빌드 (주연님 단계별 안내)
+## 4. GitHub 저장소 → APK 빌드
 
-> Pickle 의 GitHub 연결에는 `workflows` 쓰기 권한이 없어서 **워크플로 파일(`.github/workflows/android-build.yml`)은 GitHub 웹에서 직접** 넣어야 합니다(파크골프의 모든 것 앱과 같은 방식).
+> Pickle 의 GitHub 연결에는 `workflows` 쓰기 권한이 없어서 **워크플로 파일(`.github/workflows/android-build.yml`)은 건드리지 않습니다.**
 
-1. **저장소 만들기** — https://github.com/new
-   - Repository name: **`parkgolf-lockquiz`** (추천)
-   - Public 권장(Actions 무료 시간 제한 없음) · Initialize 옵션(README/.gitignore)은 체크하지 말 것.
-2. **파일 올리기** — 이 프로젝트 폴더(`work/parkgolf-lockquiz/`)에서 `android/`·`node_modules/`·`screenshots/`를 뺀 나머지를 저장소에 push:
-   ```
-   .github/  .gitignore  PRIVACY-POLICY-TEMPLATE.md  README-KO.md  capacitor.config.json
-   package.json  package-lock.json  data/  resources/  scripts/  src/  tests/  www/
-   ```
-   - Pickle 이 연결된 GitHub 계정(`mangrove2079`)으로 저장소 생성·push 를 도와줄 수 있습니다. 단 `.github/workflows/android-build.yml` 은 push 가 막히면 아래처럼 웹에서 만드세요.
-3. **워크플로 파일 넣기 (웹)** — 저장소 → `Add file` → `Create new file` → 파일 이름 `.github/workflows/android-build.yml` → 이 프로젝트의 `.github/workflows/android-build.yml` 내용을 그대로 붙여넣기 → `Commit changes`.
-4. **APK 빌드** — 저장소 상단 **Actions** 탭 → `Android Debug APK Build` → `Run workflow` → `Run workflow` (약 3~6분).
-   - 성공하면 실행 화면 아래 **Artifacts** 에서 `parkgolf-lockquiz-debug-apk` 를 내려받습니다 → 압축을 풀면 `app-debug.apk`.
-5. **폰에 설치** — APK를 폰으로 옮겨 "출처를 알 수 없는 앱 설치" 허용 후 설치.
-   - 디버그 APK는 빌드마다 서명이 새로 생겨 이전 버전 위에 덮어 설치되지 않을 수 있습니다. 그럴 땐 기존 앱을 지우고 설치하세요(학습 기록은 백업 JSON으로 옮길 수 있어요).
-6. **알림 권한** — 앱 첫 실행 후 `⏰ 알림 · 설정` 에서 알림 시간을 켜고 `⏰ 알림 예약 적용` → Android 13+ 알림 권한 팝업을 허용하세요.
+1. `mangrove2079/parkgolf-lockquiz` `main` 에 push → GitHub Actions `Android Debug APK Build` 자동 실행 (또는 Actions 탭에서 `Run workflow`).
+2. 성공하면 Artifacts `parkgolf-lockquiz-debug-apk` → `app-debug.apk` (→ `downloads/parkgolf-apk/parkgolf-lockquiz-v4.apk` 로 저장).
+3. 워크플로 단계: checkout → Node 20 → JDK 17 → Android SDK 34 → `npm install` → `npx cap add android` → `python3 scripts/patch-android-manifest.py` → `npx cap sync android` → `./gradlew assembleDebug` → APK 확인 → 아티팩트 업로드.
 
-### 워크플로가 하는 일 (`android-build.yml`)
-1) checkout → 2) Node 20 → 3) JDK 17 → 4) Android SDK 34 → 5) `npm install` → 6) `npx cap add android` → 7) `python3 scripts/patch-android-manifest.py` → 8) `npx cap sync android` → 9) `./gradlew assembleDebug` → 10) APK 확인 → 11) 아티팩트 업로드.
+### `scripts/patch-android-manifest.py`
+- 권한 추가: `INTERNET`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`.
+- **금지 권한 0건 검사**: `SYSTEM_ALERT_WINDOW`, `USE_FULL_SCREEN_INTENT`, `DISABLE_KEYGUARD`, `WRITE_SETTINGS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `REQUEST_INSTALL_PACKAGES`, `QUERY_ALL_PACKAGES`.
+- 런처 이름: `strings.xml` `app_name`·`title_activity_main` → **`파크퀴즈`**.
+- 런처 아이콘: `resources/icon.png`(3D 에메랄드·골드 자물쇠+골프공)로 `mipmap-*` 교체.
 
-### `scripts/patch-android-manifest.py` 가 하는 일
-- 권한 추가(중복 없이 정확히 1회): `INTERNET`, `POST_NOTIFICATIONS`(Android 13+ 알림), `RECEIVE_BOOT_COMPLETED`(재부팅 후 예약 알림 복원).
-- **금지 권한 0건 검사**: `SYSTEM_ALERT_WINDOW`, `USE_FULL_SCREEN_INTENT`, `DISABLE_KEYGUARD`, `WRITE_SETTINGS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `REQUEST_INSTALL_PACKAGES`, `QUERY_ALL_PACKAGES` — 앱 매니페스트와 `node_modules/@capacitor/*` 플러그인 매니페스트에 하나라도 있으면 **즉시 실패**합니다.
-- **런처 이름**: `strings.xml` 의 `app_name`·`title_activity_main` 을 `파크퀴즈`(4자)로 패치합니다(`capacitor.config.json` `appName` 도 `파크퀴즈`).
-  - 참고: `@capacitor/local-notifications` 자체 매니페스트가 `WAKE_LOCK` 과 알림 복원 리시버(`com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver`)를 병합합니다. 그래서 이 스크립트는 리시버를 따로 넣지 않습니다(중복·오타 방지).
-- 런처 아이콘 교체: `resources/icon.png`(3D 에메랄드·골드 자물쇠+골프공)로 `mipmap-*` 의 `ic_launcher`·`ic_launcher_round`·`ic_launcher_foreground` 와 적응형 배경(`#0E5A41 → #04231A`)을 생성. Pillow 가 없으면 순수 Python PNG 경로로 폴백.
-
-### 사용 플러그인 (모두 Capacitor 6 호환)
+### 사용 플러그인 (Capacitor 6 호환)
 | 플러그인 | 버전 | 용도 |
 |---|---|---|
 | `@capacitor/core` · `@capacitor/android` · `@capacitor/cli` | `^6.2.4` | Capacitor 6 |
-| `@capacitor/local-notifications` | `^6.1.3` | 매일 정해진 시간 알림(최대 3개) · 알림 탭 시 잠금 화면 열기 |
-| `@capacitor/filesystem` | `^6.0.4` | 학습 기록 JSON 을 CACHE 에 저장 |
-| `@capacitor/share` | `^6.0.4` | 저장한 JSON 파일을 공유 시트로 내보내기 |
-| `@capacitor-community/text-to-speech` | `^5.1.0` | 실기기 안드로이드 네이티브 한국어 읽어주기(ko-KR · rate 0.95 · pitch 1.0 · category ambient · `stop()`). ※ 6.x/5.1.0 확인 결과 Capacitor 6 호환은 5.1.0(peer `@capacitor/core ^6.0.0`) |
-| `@capacitor/assets` (dev) | `^4.0.0` | 스플래시·아이콘 보조 생성 |
+| `@capacitor/local-notifications` | `^6.1.3` | 매일 정해진 시간 알림(최대 3개) |
+| `@capacitor/filesystem` | `^6.0.4` | 학습 기록 JSON CACHE 저장 |
+| `@capacitor/share` | `^6.0.4` | JSON 파일 공유 시트 내보내기 |
+| `@capacitor-community/text-to-speech` | `^5.1.0` | 네이티브 한국어 읽어주기(ko-KR · rate 0.95 · pitch 1.0 · category ambient · `stop()`) |
+| `@capacitor/assets` (dev) | `^4.0.0` | 아이콘 보조 생성 |
 
-### 알림 동작
-- 앱: `LocalNotifications.checkPermissions/requestPermissions` → `createChannel({ id:'lockquiz_daily', importance:4 })` → 매일 `schedule.on = {hour, minute}`, id `4100·4101·4102` → 알림 탭(`localNotificationActionPerformed`) 시 잠금 퀴즈 탭으로 이동.
-- 웹(브라우저): 플러그인이 없으면 예약하지 않고 **안내 토스트 + 설정 저장**으로 안전하게 폴백합니다(APK 에서 실제 알림).
-- 정확한 분 단위 보장이 필요 없는 매일 알림이라 `SCHEDULE_EXACT_ALARM` 은 쓰지 않습니다(Play 정책상 안전).
+- `@capacitor/app` 은 설치하지 않았습니다. `appStateChange` 자동 정지 훅은 `Capacitor.Plugins.App` 이 있을 때만 연결되며, 없으면 `visibilitychange`·`pagehide` 로 백그라운드 전환을 감지합니다(Android WebView 에서도 `visibilitychange` 가 동작).
 
 ---
 
 ## 5. Play Store 등록 메모
 
-- **앱 이름(런처)**: `파크퀴즈` · 스토어 제목 `파크골프 자격증 잠금퀴즈` / **패키지**: `com.khslab.parkgolflockquiz` / **버전**: `1.0.0`
-- **권한**: 알림(`POST_NOTIFICATIONS`)만 요청. 위치·카메라·연락처·오버레이 없음. → Play Console "앱 액세스/권한" 질문에서 오버레이·포그라운드 서비스 없음으로 답변.
-- **데이터 안전성**: 수집·공유하는 개인정보 없음. 모든 학습 기록은 기기 `localStorage` 에만 저장. (앱 내 백업 파일은 사용자가 직접 내보내는 것)
-- **광고**: 없음(현재). 추후애드몹을 넣는다면 별도 고지 필요.
-- **개인정보처리방침**: `PRIVACY-POLICY-TEMPLATE.md` 를 GitHub Pages 로 공개(예: `https://mangrove2079.github.io/parkgolf-lockquiz/privacy.html`) 후 Play Console 에 등록.
-- **콘텐츠 등급 설문**: 폭력·성·도박 등 없음 → 전체 이용가.
-- 정식 `.aab` 는 서명 키(keystore)가 필요합니다. 디버그 APK 와 달리 Play 업로드용 서명은 별도 보관하세요.
-
----
-
-## 6. 프로젝트 구조
-
-```
-work/parkgolf-lockquiz/
-├─ src/
-│  ├─ index.html          화면 3개 + 오버레이(분야 시트·연습·타임어택·붙여넣기·복사창) 템플릿
-│  ├─ style.css           KHS_LAB 에메랄드·골드·크림 + 야간 다크/글자 3단계 CSS
-│  └─ app.js              앱 로직(IIFE) — 잠금 큐·카드 컴포넌트·복습/타임어택·알림·백업
-├─ data/
-│  ├─ cert_bank_900.json  파크골프 문제은행 814문항 (출처 정리·2026 공식규정 반영 후)
-│  ├─ national_tracks.json 국가자격 연습 43문항
-│  └─ bank_stats.json     문항 분포 통계(빌드 시 생성)
-├─ www/                   Capacitor webDir (빌드 산출물 + manifest.json + sw.js + 아이콘)
-│  └─ index.html          build.py 가 src 를 인라인해 생성
-├─ resources/             icon.png(1024) · icon-foreground.png · icon-background.png
-├─ scripts/
-│  ├─ build.py            단일 HTML 빌드(www + downloads)
-│  ├─ make-icons.py       아이콘 생성
-│  ├─ make_national_tracks.py  국가자격 연습 문항 생성
-│  ├─ patch-android-manifest.py  권한·금지권한 검사·런처 이름(파크퀴즈)·아이콘 교체 (CI 7단계)
-│  └─ verify-package.py   패키지 무결성 점검 (139건)
-├─ tests/test_lockquiz.js jsdom 자동 기능 테스트 (319건)
-├─ screenshots/           headless Chrome 390×844 스크린샷
-├─ .github/workflows/android-build.yml
-├─ capacitor.config.json  appId com.khslab.parkgolflockquiz · appName 파크퀴즈
-├─ package.json · package-lock.json
-├─ README-KO.md · PRIVACY-POLICY-TEMPLATE.md · .gitignore
-```
-
-산출물(작업 폴더 밖):
-- `downloads/parkgolf-lockquiz.html` — 단일 실행 HTML
-- `downloads/parkgolf-lockquiz-android.zip` — Capacitor 안드로이드 프로젝트 zip
-- `downloads/parkgolf-lockquiz-icon-1024.png` — 스토어용 1024 아이콘
-
----
-
-## 7. 학습 기록 저장 · 백업 형식
-
-- 저장 위치: `localStorage["parkgolfLockQuiz_v1"]`
-- 구조(요약):
-  ```json
-  {
-    "v": 1,
-    "settings": { "goal": 10, "theme": "dark", "font": "normal", "lockTrack": "all",
-                  "times": [{ "on": false, "time": "08:00" }, { "on": false, "time": "12:30" }, { "on": true, "time": "20:30" }] },
-    "hist":  { "ox1": { "c": 1, "w": 1, "last": "2026-12-24" } },
-    "wrong": { "sh12": true },
-    "fav":   { "or5": true },
-    "streak": { "last": "2026-12-24", "count": 4, "best": 4 },
-    "daily": { "2026-12-24|all": { "ids": ["ox1", "..."], "pos": 4, "done": 4, "correct": 1 } },
-    "bestTA": { "score": 22, "combo": 2, "correct": 2, "date": "2026-12-24" }
-  }
-  ```
-- 백업 파일: `parkgolf-lockquiz-backup-YYYYMMDD.json` — `{ app:"parkgolf-lockquiz", appVersion, schema:1, exportedAt, state:{...} }`
-- 내보내기 3단: ① Capacitor `Filesystem.writeFile(CACHE)` + `Share.share` → ② `<a download>` → ③ 복사창(모달 textarea)
-- 가져오기 2경로: 파일 선택(`FileReader.readAsText`) / 붙여넣기 모달. 다른 앱의 JSON·깨진 JSON 은 거부하고 학습 항목 id·설정값을 검증해 안전하게 병합합니다.
-
----
-
-## 8. 알려진 참고사항
-
-- `npm install` 시 `@capacitor/assets@4.x` 가 Node ≥20.9 를 요구해 Node 18 환경에서 `EBADENGINE` 경고가 납니다. GitHub Actions 는 Node 20 을 쓰므로 문제없고, 이 프로젝트는 `@capacitor/assets` 없이도 아이콘·빌드가 모두 동작합니다(`scripts/make-icons.py`·`patch-android-manifest.py` 사용).
-- 디버그 APK 는 빌드마다 임시 디버그 키로 서명되어 이전 설치본 위에 덮어쓰기되지 않을 수 있습니다.
-- 읽어주기(`🔊 읽어주기`)는 ① Capacitor `TextToSpeech` 네이티브 플러그인(실기기, `ko-KR`·`rate 0.95`·`pitch 1.0`·`category ambient`) → ② 브라우저 `speechSynthesis` 폴백 → ③ 둘 다 없을 때만 안내 토스트 순서입니다. 버튼을 다시 누르면 `stop()`으로 정지합니다. 기기에 한국어 음성 데이터가 없으면 설치 안내 토스트가 뜹니다. 피드백의 `🔊 해설 듣기`·`🔊 모범 답안 듣기`와 문제은행의 `🔊 읽기`·`🔊 문제·해설 듣기`에서도 같은 TTS로 읽습니다(HTML·이모지 제거, OX→오 엑스 정제).
-- `www/index.html` 은 `scripts/build.py` 산출물입니다. 직접 고치지 말고 `src/` 를 고친 뒤 다시 빌드하세요.
+- **앱 이름(런처)**: `파크퀴즈` · **패키지**: `com.khslab.parkgolflockquiz` · **버전**: `4.0.0`
+- **권한**: 알림(`POST_NOTIFICATIONS`)만 요청. 위치·카메라·연락처·오버레이 없음.
+- **외부 링크**: `sqms.kspo.or.kr`(국민체육진흥공단), `www.kpga7330.com`(대한파크골프협회) — 새 창/외부 브라우저.

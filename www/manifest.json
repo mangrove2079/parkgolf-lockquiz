@@ -1,7 +1,7 @@
 {
-  "name": "파크골프 자격증 잠금퀴즈",
-  "short_name": "잠금퀴즈",
-  "description": "잠금화면처럼 매일 푸는 파크골프 지도사 2급·1급·심판, 생활·노인·유소년스포츠지도사 구술·면접 문제은행",
+  "name": "파크퀴즈 — 파크골프 자격증 문제은행",
+  "short_name": "파크퀴즈",
+  "description": "파크골프 기초 규칙·심화 규칙·판정·지도자·심판·파크구술 814문항 + 생체·노인·유소년 필기 9과목 4지선다 180문항 + 공식 기출 다운로드",
   "lang": "ko",
   "start_url": "./index.html",
   "scope": "./",
@@ -10,8 +10,23 @@
   "background_color": "#04090A",
   "theme_color": "#0B3D2E",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

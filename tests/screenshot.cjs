@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-/* 파크골프 자격증 잠금퀴즈 — headless Chrome 390×844 모바일 스크린샷 + JS 오류 점검 */
+/* 파크퀴즈 v4 — headless Chrome 390×844 모바일 스크린샷 + JS 오류 점검
+   산출물: screenshots/v4-01-home.png … v4-09-written-light.png
+   실행: /workspace/.tools/nodejs/nodejs/bin/node tests/screenshot.cjs */
 const path = require('path');
 const fs = require('fs');
 
@@ -37,138 +39,82 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     console.log('shot', name);
     return file;
   };
-  const click = async (sel) => { await page.click(sel); await sleep(120); };
+  const click = async (sel) => { await page.click(sel); await sleep(150); };
 
-  // 1) 다크 잠금화면 (초기)
-  await shot('01-lock-dark.png');
+  // 1) 홈(잠금 퀴즈) — 오늘의 첫 OX 문제
+  await shot('v4-01-home.png');
 
-  // 2) OX 오답 해설 (일부러 틀려서 해설·정답 표시)
-  const first = await page.evaluate(() => {
-    const st = window.PGLQ.getState(); const k = Object.keys(st.daily)[0]; const d = st.daily[k];
-    const it = window.PGLQ._internals.BY_ID[d.ids[d.pos]]; return { id: it.id, a: it.a, q: it.q };
-  });
-  await click(first.a ? '#qCard .js-ox-x' : '#qCard .js-ox-o');
-  await sleep(350);
-  await page.evaluate(() => window.scrollTo(0, 160));
-  await shot('02-ox-feedback.png');
-  await page.evaluate(() => window.scrollTo(0, 0));
-
-  // 3) 잠금 해제 → 다음 문제 풀기 → 구술·면접 문제로 이동해 모범답안 화면
-  await click('#unlockBar');
-  // 단답 문제: 정답 입력 → 자가 채점
-  const shortAns = await page.evaluate(() => {
-    const st = window.PGLQ.getState(); const k = Object.keys(st.daily)[0]; const d = st.daily[k];
-    const it = window.PGLQ._internals.BY_ID[d.ids[d.pos]]; return { id: it.id, accept: it.accept[0], q: it.q, type: it.type };
-  });
-  if (shortAns.type === 'short') {
-    await page.type('#qCard .js-short-input', shortAns.accept);
-    await click('#qCard .js-short-check');
-    await sleep(200);
-    await shot('03-short-check.png');
-    await click('#qCard .js-grade-good');
-    await click('#unlockBar');
-  }
-  // 3번째 OX 정답
-  await page.evaluate(() => {
-    const st = window.PGLQ.getState(); const k = Object.keys(st.daily)[0]; const d = st.daily[k];
-    const it = window.PGLQ._internals.BY_ID[d.ids[d.pos]];
-    document.querySelector(it.a ? '#qCard .js-ox-o' : '#qCard .js-ox-x').click();
-  });
-  await sleep(250);
-  await click('#unlockBar');
-  // 4번째: 구술·면접
-  const curType = await page.evaluate(() => document.querySelector('#qCard .js-type-badge').textContent);
-  console.log('4th question type:', curType);
-  if (curType.indexOf('구술') >= 0) {
-    await click('#qCard .js-oral-timer');
-    await sleep(1200);
-    await shot('04-oral-timer.png');
-    await click('#qCard .js-show-oral');
-    await sleep(350);
-    await page.evaluate(() => window.scrollTo(0, 260));
-    await shot('05-oral-model-answer.png');
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await click('#qCard .js-grade-again');
-    await click('#unlockBar');
-  }
-
-  // 4) 라이트(에메랄드·크림) 잠금화면
-  await click('.tabBtn[data-tab="settings"]');
-  await click('#btnThemeLight');
-  await shot('06-settings-light.png');
-  await click('.tabBtn[data-tab="lock"]');
-  await sleep(300);
-  await shot('07-lock-light.png');
-
-  // 5) 야간 다크 설정 화면 (알림 시간 켜고)
-  await click('.tabBtn[data-tab="settings"]');
-  await click('#btnThemeDark');
-  await click('#timeToggle1');
-  await click('#timeToggle2');
-  await sleep(200);
-  await shot('08-settings-dark.png');
-
-  // 6) 분야 선택 시트 (국가자격 트랙 포함)
-  await click('.tabBtn[data-tab="lock"]');
+  // 2) 분야 선택 시트 (정직한 탭 8개)
   await click('#btnTrackSheet');
   await sleep(200);
-  await shot('09-track-sheet.png');
+  await shot('v4-02-track-sheet.png');
   await click('#sheetClose');
 
-  // 7) 복습·문제은행 (전체 목록 + 통계)
+  // 3) 파크골프 문제은행 — 파크구술 전용 필터
   await click('.tabBtn[data-tab="review"]');
   await sleep(300);
-  await shot('10-review-bank-dark.png');
-
-  // 8) 분야 필터: 유소년스포츠지도사 + 자체 연습 배지 카드
-  await page.evaluate(() => { document.querySelector('#trackChips [data-track="youth"]').scrollIntoView({ inline: 'center', block: 'nearest' }); });
-  await click('#trackChips [data-track="youth"]');
+  await shot('v4-03-park-bank.png');
+  await page.evaluate(() => { const c = document.querySelector('#trackChips [data-track="oral"]'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+  await click('#trackChips [data-track="oral"]');
+  await sleep(250);
+  await shot('v4-04-park-oral.png');
+  // 기초 규칙 탭 + 첫 카드 해설 펼치기
+  await page.evaluate(() => { const c = document.querySelector('#trackChips [data-track="basic"]'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+  await click('#trackChips [data-track="basic"]');
   await click('#bankList .bCard button[data-act="expand"]');
-  await sleep(250);
-  await shot('11-review-youth-track.png');
+  await sleep(200);
+  await shot('v4-05-park-basic.png');
 
-  // 9) 구술·면접 필터 (생활스포츠지도사 2급)
-  await click('#trackChips [data-track="life"]');
-  await click('#typeChips [data-type="oral"]');
+  // 4) 생체 필기 9과목 — 과목 선택 화면
+  await click('.tabBtn[data-tab="written"]');
+  await sleep(300);
+  await shot('v4-06-written-subjects.png');
+  // 스포츠교육학 필터 → 4지선다 카드 목록
+  await click('#subjectChips [data-subject="스포츠교육학"]');
+  await sleep(200);
+  await shot('v4-07-written-ped.png');
+
+  // 5) 4지선다 풀기 — 오답(빨강) + 정답(초록) + 해설 화면
+  await click('#subjectChips [data-subject="all"]');
+  await click('#btnWrittenQuiz');
+  await sleep(300);
+  const w1 = await page.evaluate(() => {
+    const it = window.PGLQ._internals.BY_ID['w-ped-01'];
+    return { ans: it.ans, q: it.q };
+  });
+  await click('#practiceCard .js-mc-btn[data-idx="' + ((w1.ans + 1) % 4) + '"]');
+  await sleep(350);
+  await page.evaluate(() => { const m = document.querySelector('#modalPractice .modal'); if (m) m.scrollTop = 0; });
+  await shot('v4-08-written-mc-feedback.png');
+  await page.evaluate(() => { const fb = document.querySelector('#practiceCard .js-feedback'); if (fb) fb.scrollIntoView({ block: 'nearest' }); });
+  await shot('v4-09-written-mc-explanation.png');
+  // 다음 문제 → 정답 초록 화면
+  await click('#btnPracticeNext');
   await sleep(250);
-  await shot('12-review-life-oral.png');
-  await click('#bankList .bCard button[data-act="solve"]');
-  await sleep(250);
-  await click('#practiceCard .js-show-oral');
-  await sleep(250);
-  await shot('13-practice-oral-interview.png');
+  const w2 = await page.evaluate(() => {
+    const it = window.PGLQ._internals.BY_ID['w-ped-02'];
+    return { ans: it.ans };
+  });
+  await click('#practiceCard .js-mc-btn[data-idx="' + w2.ans + '"]');
+  await sleep(300);
+  await page.evaluate(() => { const m = document.querySelector('#modalPractice .modal'); if (m) m.scrollTop = 0; });
+  await shot('v4-10-written-mc-correct.png');
   await click('#btnPracticeClose');
 
-  // 10) 라이트 문제은행
-  await click('#typeChips [data-type="all"]');
-  await click('#trackChips [data-track="all"]');
-  await page.evaluate(() => { document.querySelector('#trackChips [data-track="all"]').scrollIntoView({ inline: 'start' }); });
+  // 6) 공식 기출 다운로드 화면
+  await click('.tabBtn[data-tab="official"]');
+  await sleep(300);
+  await shot('v4-11-official.png');
+  await page.evaluate(() => window.scrollTo(0, 420));
+  await sleep(200);
+  await shot('v4-12-official-association.png');
+
+  // 7) 라이트 테마 필기 화면
   await click('.tabBtn[data-tab="settings"]');
   await click('#btnThemeLight');
-  await click('.tabBtn[data-tab="review"]');
+  await click('.tabBtn[data-tab="written"]');
   await sleep(300);
-  await shot('14-review-bank-light.png');
-
-  // 11) 60초 OX 타임어택
-  await click('#btnThemeDark').catch(() => {});
-  await click('.tabBtn[data-tab="settings"]');
-  await click('#btnThemeDark');
-  await click('.tabBtn[data-tab="review"]');
-  await click('#btnTimeAttack');
-  await sleep(200);
-  await shot('15-timeattack-start.png');
-  await click('#btnTAStart');
-  await sleep(500);
-  await page.evaluate(() => {
-    const ta = window.PGLQ.getTA(); if (!ta.cur) return;
-    document.querySelector(ta.cur.a ? '#taO' : '#taX').click();
-  });
-  await sleep(150);
-  await shot('16-timeattack-game.png');
-  await click('#btnTAEnd');
-  await sleep(250);
-  await shot('17-timeattack-result.png');
-  await click('#btnTAFinish');
+  await shot('v4-13-written-light.png');
 
   console.log('JS_ERRORS=' + JSON.stringify(errors));
   fs.writeFileSync(path.join(OUT, 'browser-errors.json'), JSON.stringify({ errors, checkedAt: new Date().toISOString() }, null, 2));

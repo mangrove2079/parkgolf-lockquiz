@@ -1,29 +1,37 @@
 #!/usr/bin/env python3
-"""「파크골프 자격증 잠금퀴즈」 단일 HTML 빌드 스크립트.
+"""「파크퀴즈」 단일 HTML 빌드 스크립트 (v4.0).
 
 입력:
-  data/cert_bank_900.json    파크골프 문제은행 (2026-12-24 출처 정리·2026 공식규정 반영 후 814문항: OX 294 · 단답 285 · 구술 235)
-  data/national_tracks.json   국가자격증 3트랙 자체 연습 43문항 (생활 14 · 노인 15 · 유소년 14)
+  data/cert_bank_900.json    파크골프 문제은행 (출처 정리·2026 공식규정 반영 후 814문항: OX 294 · 단답 285 · 구술 235)
+  data/national_tracks.json   국가자격 구술·실기 연습 43문항 (생활 14 · 노인 15 · 유소년 14)
+  data/written_bank.json      생체·노인·유소년 필기 9과목 4지선다 180문항 (과목별 20)
   src/index.html · src/style.css · src/app.js
 출력:
   www/index.html                              Capacitor www (manifest·SW 연결 유지)
   ../../downloads/parkgolf-lockquiz.html      단일 실행 HTML (외부 CDN 0, 100% 오프라인)
   data/bank_stats.json                        문항 분포 통계(보고서용)
 
-트랙 매핑(파크골프 문제은행):
-  - cat == '지도자'  → p2  (파크골프 지도사 2급)
-  - cat == '심판'    → judge (파크골프 심판)
-  - cat == '경기규칙' → 유형별 심화 점수 상위 50문항은 p1(파크골프 지도사 1급: 심화 경기규칙·운영/판정),
-                        나머지는 p2(지도사 2급: 기초 경기규칙)
+v4 트랙 매핑(파크골프 814문항 — 실제 출처·과목 기준의 정직한 분류):
+  - cat == '지도자'  → coach (지도자 222)
+  - cat == '심판'    → judge (심판 294)
+  - cat == '경기규칙' → 유형별 심화 점수 상위 50문항은 adv(심화 규칙·판정 150: 심화 경기규칙·운영/판정),
+                        나머지는 basic(기초 규칙 148: 기초 경기규칙)
+  - 파크구술(235)은 별도 전용 필터: 파크골프 814 중 type == 'oral' 전체
 """
 import json
 import re
 from collections import Counter
 from pathlib import Path
 
-# 2026-12-24 지시: 특정 기관·안전교실 출처가 붙은 문항은 싣지 않는다 (대소문자 무관)
+# 특정 기관·안전교실 출처가 붙은 문항은 싣지 않는다 (대소문자 무관)
 BANNED_SOURCE_TERMS = ("khs_lab", "khs", "국민건강안전연구소", "스포츠안전재단", "안전교실", "ep.")
-SOURCE_FIELDS = ("q", "a", "exp", "point", "ref", "src", "source", "basis")
+SOURCE_FIELDS = ("q", "a", "exp", "point", "ref", "src", "source", "basis", "subject", "choices")
+
+WRITTEN_SUBJECTS = ["스포츠교육학", "한국체육사", "운동역학", "운동생리학", "스포츠사회학", "스포츠심리학", "스포츠윤리", "노인체육론", "유아체육론"]
+WRITTEN_TRACK_BY_SUBJECT = {s: ("senior" if s == "노인체육론" else ("youth" if s == "유아체육론" else "life")) for s in WRITTEN_SUBJECTS}
+WRITTEN_SRC = "체육지도자 필기 핵심 개념 · 자체 제작 4지선다"
+PRACTICE_SRC = "자체 핵심 연습 · 저작권 준수"
+PARK_TRACKS = ("basic", "adv", "coach", "judge")
 
 ROOT = Path(__file__).resolve().parent.parent
 DL = ROOT.parent.parent / "downloads"
@@ -47,33 +55,35 @@ def idnum(x):
     return int(m.group(1)) if m else 0
 
 
-def prepare_items(cert, nat):
-    out = {"ox": [], "short": [], "oral": []}
+def prepare_items(cert, nat, written):
+    out = {"ox": [], "short": [], "oral": [], "mc": []}
     split_stats = {}
+    # ---- 파크골프 814문항 (원문 그대로, 트랙 라벨만 정직하게 재매핑) ----
     for tp in ("ox", "short", "oral"):
         arr = cert[tp]
         assert arr, (tp, len(arr))
         rules = [x for x in arr if x["cat"] == "경기규칙"]
         scored = sorted(rules, key=lambda x: (-adv_score(x), idnum(x)))
-        p1_ids = {x["id"] for x in scored[:50]}
-        split_stats[tp] = {"p1": len(p1_ids), "p2_basic": len(rules) - len(p1_ids)}
+        adv_ids = {x["id"] for x in scored[:50]}
+        split_stats[tp] = {"adv": len(adv_ids), "basic": len(rules) - len(adv_ids)}
         for x in arr:
             it = dict(x)
             if x["cat"] == "지도자":
-                it["tr"] = "p2"
+                it["tr"] = "coach"
             elif x["cat"] == "심판":
                 it["tr"] = "judge"
             elif x["cat"] == "경기규칙":
-                it["tr"] = "p1" if x["id"] in p1_ids else "p2"
+                it["tr"] = "adv" if x["id"] in adv_ids else "basic"
             else:
                 raise SystemExit(f"알 수 없는 cat: {x['cat']}")
+            it["grp"] = "park"
             out[tp].append(it)
-        # 국가자격증 3트랙 (자체 연습) 병합
+        # ---- 국가자격 구술·실기 연습 43문항 (기존 그대로) ----
         for tr in ("life", "senior", "youth"):
             for x in nat[tr]:
                 if x["type"] != tp:
                     continue
-                it = {"id": x["id"], "cat": x["cat"], "q": x["q"], "tr": tr, "src": x["src"], "official": x["official"]}
+                it = {"id": x["id"], "cat": x["cat"], "q": x["q"], "tr": tr, "src": x["src"], "official": x["official"], "grp": "practice"}
                 if tp == "ox":
                     it.update({"a": x["a"], "exp": x["exp"], "ref": x["ref"]})
                 elif tp == "short":
@@ -82,9 +92,25 @@ def prepare_items(cert, nat):
                     it.update({"a": x["a"], "ref": x["ref"], "point": x["point"]})
                 out[tp].append(it)
 
+    # ---- 생체·노인·유소년 필기 9과목 4지선다 180문항 (v4 신규) ----
+    assert len(written["items"]) == 180, len(written["items"])
+    for x in written["items"]:
+        subj = x["subject"]
+        assert subj in WRITTEN_TRACK_BY_SUBJECT, subj
+        assert x["tr"] == WRITTEN_TRACK_BY_SUBJECT[subj], x["id"]
+        assert x["cat"] == subj, x["id"]
+        assert x["src"] == WRITTEN_SRC, x["id"]
+        assert isinstance(x["choices"], list) and len(x["choices"]) == 4, x["id"]
+        assert len(set(x["choices"])) == 4, x["id"]
+        assert isinstance(x["ans"], int) and 0 <= x["ans"] <= 3, x["id"]
+        out["mc"].append({
+            "id": x["id"], "cat": subj, "subject": subj, "tr": x["tr"], "q": x["q"],
+            "choices": list(x["choices"]), "ans": x["ans"], "exp": x["exp"], "ref": x["ref"], "src": x["src"], "grp": "written",
+        })
+
     # ---- 무결성 검증 ----
     ids = set()
-    for tp in ("ox", "short", "oral"):
+    for tp in ("ox", "short", "oral", "mc"):
         for x in out[tp]:
             assert x["id"] not in ids, f"중복 id {x['id']}"
             ids.add(x["id"])
@@ -93,12 +119,16 @@ def prepare_items(cert, nat):
                 assert isinstance(x["a"], bool) and x.get("exp", "").strip(), x["id"]
             elif tp == "short":
                 assert x.get("accept") and x.get("answer", "").strip() and x.get("exp", "").strip(), x["id"]
-            else:
+            elif tp == "oral":
                 assert x.get("a", "").strip() and x.get("point", "").strip(), x["id"]
                 if x.get("src"):
                     assert "<b>" in x["a"], x["id"]
+            else:
+                assert x["choices"] and x.get("exp", "").strip() and x.get("subject"), x["id"]
             if x.get("src"):
-                assert x["src"] == "자체 핵심 연습 · 저작권 준수"
+                assert x["src"] in (PRACTICE_SRC, WRITTEN_SRC), x["id"]
+            if x.get("grp") in ("park", "practice"):
+                assert x["tr"] in ("basic", "adv", "coach", "judge", "life", "senior", "youth"), x["id"]
 
     # 입력 문제은행 그대로 보존 확인
     cert_ids = {x["id"] for tp in ("ox", "short", "oral") for x in cert[tp]}
@@ -107,33 +137,53 @@ def prepare_items(cert, nat):
     assert len(out["ox"]) == len(cert["ox"]) + nat_expected["ox"], len(out["ox"])
     assert len(out["short"]) == len(cert["short"]) + nat_expected["short"], len(out["short"])
     assert len(out["oral"]) == len(cert["oral"]) + nat_expected["oral"], len(out["oral"])
+    assert len(out["mc"]) == 180, len(out["mc"])
+    subj_counts = Counter(x["subject"] for x in out["mc"])
+    assert all(subj_counts[s] == 20 for s in WRITTEN_SUBJECTS), dict(subj_counts)
+    assert len(subj_counts) == 9
+    # 파크골프 트랙 분포: basic 148 · adv 150 · coach 222 · judge 294
+    park_tr = Counter(x["tr"] for tp in ("ox", "short", "oral") for x in out[tp] if x["grp"] == "park")
+    assert park_tr == Counter({"basic": 148, "adv": 150, "coach": 222, "judge": 294}), dict(park_tr)
+    park_oral = sum(1 for tp in ("ox", "short", "oral") for x in out[tp] if x["grp"] == "park" and tp == "oral")
+    assert park_oral == 235, park_oral
 
     # 출처 정리 가드: 금지 출처 키워드가 한 문항도 남아 있으면 빌드 실패
-    for tp in ("ox", "short", "oral"):
+    for tp in ("ox", "short", "oral", "mc"):
         for x in out[tp]:
             for k in SOURCE_FIELDS:
                 v = x.get(k)
-                if not isinstance(v, str):
-                    continue
-                low = v.lower()
-                for w in BANNED_SOURCE_TERMS:
-                    assert w not in low, f"금지 출처 '{w}' 잔존: {x['id']} ({k})"
+                vals = v if isinstance(v, list) else [v]
+                for vv in vals:
+                    if not isinstance(vv, str):
+                        continue
+                    low = vv.lower()
+                    for w in BANNED_SOURCE_TERMS:
+                        assert w not in low, f"금지 출처 '{w}' 잔존: {x['id']} ({k})"
 
-    # 트랙별 분포
+    # 통계
     tr_counts = Counter(x["tr"] for tp in out.values() for x in tp)
-    type_tr = {}
-    for tp in ("ox", "short", "oral"):
-        type_tr[tp] = Counter(x["tr"] for x in out[tp])
+    type_tr = {tp: dict(Counter(x["tr"] for x in out[tp])) for tp in out}
     stats = {
+        "version": "4.0.0",
         "total": sum(len(v) for v in out.values()),
         "by_type": {tp: len(v) for tp, v in out.items()},
         "by_track": dict(tr_counts),
-        "type_by_track": {tp: dict(type_tr[tp]) for tp in type_tr},
-        "basic_split": split_stats,
-        "national": {tr: len(nat[tr]) for tr in ("life", "senior", "youth")},
+        "type_by_track": type_tr,
+        "park": {
+            "total": sum(1 for tp in ("ox", "short", "oral") for x in out[tp] if x["grp"] == "park"),
+            "by_track": dict(park_tr),
+            "oral": park_oral,
+            "basic_split": split_stats,
+        },
+        "national_practice": {tr: len(nat[tr]) for tr in ("life", "senior", "youth")},
+        "written": {
+            "total": len(out["mc"]),
+            "by_subject": {s: subj_counts[s] for s in WRITTEN_SUBJECTS},
+            "by_track": dict(Counter(x["tr"] for x in out["mc"])),
+        },
         "cert_bank_items": sum(len(cert[tp]) for tp in ("ox", "short", "oral")),
         "national_items": sum(nat_expected.values()),
-        "ids_unique": len(ids) == len(out["ox"]) + len(out["short"]) + len(out["oral"]),
+        "ids_unique": len(ids) == sum(len(v) for v in out.values()),
         "source_cert_preserved": True,
         "banned_source_hits": 0,
     }
@@ -143,7 +193,8 @@ def prepare_items(cert, nat):
 def build():
     cert = json.loads((ROOT / "data" / "cert_bank_900.json").read_text(encoding="utf-8"))
     nat = json.loads((ROOT / "data" / "national_tracks.json").read_text(encoding="utf-8"))
-    bank, stats = prepare_items(cert, nat)
+    written = json.loads((ROOT / "data" / "written_bank.json").read_text(encoding="utf-8"))
+    bank, stats = prepare_items(cert, nat, written)
     (ROOT / "data" / "bank_stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
 
     tpl = (ROOT / "src" / "index.html").read_text(encoding="utf-8")
@@ -167,7 +218,9 @@ def build():
 
     print(f"[build] www/index.html            {www_html.stat().st_size:,} bytes")
     print(f"[build] downloads/{single.name}   {single.stat().st_size:,} bytes")
-    print("[build] 문항:", stats["total"], stats["by_type"], "트랙:", stats["by_track"])
+    print("[build] 총 문항:", stats["total"], stats["by_type"])
+    print("[build] 파크골프:", stats["park"]["by_track"], "파크구술:", stats["park"]["oral"])
+    print("[build] 필기 9과목:", stats["written"]["total"], stats["written"]["by_subject"])
     return stats
 
 

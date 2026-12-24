@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""「파크골프 자격증 잠금퀴즈」 안드로이드 패키지 자동 점검 스크립트.
+"""「파크퀴즈」 v4 패키지 자동 점검 스크립트.
 
 검사 항목:
-  1. 필수 파일 존재 (www · resources · scripts · workflow · README · 개인정보처리방침)
+  1. 필수 파일 존재 (www · resources · scripts · workflow · README · 개인정보처리방침 · 필기 문제은행)
   2. JSON / YAML 파싱 + capacitor.config · package.json · manifest.json 내용
   3. www/index.html
      - 금지 토큰(prompt:, 피클, SYSTEM_ALERT_WINDOW) 0건 · 외부 CDN 리소스 0건
-     - HTML id 중복 0건 · 모든 getElementById("X") 대상 id 존재
-     - 필수 UI id 존재 (잠금·복습·설정 화면)
-     - 인라인 스크립트 문법(node --check)
-     - 문항 데이터 857 = OX 312 + 단답 300 + 구술·면접 245 (2026 공식규정 반영 후: cert 814 + 국가자격 43)
-       · cert_bank_900.json 814문항 반영 · 금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 0건
-       · 2026 팩트체크 삭제 8건(ox219·ox231·ox254·sh205·sh206·sh244·or124·or184) 미포함
+     - HTML id 중복 0건 · 모든 getElementById("X") 대상 id 존재 · 필수 UI id 존재
+     - 문항 데이터: OX 312 · 단답 300 · 구술·면접 245 · 4지선다 180 = 총 1,037
+       · 파크골프 814 100% 보존 + 정직한 트랙(기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294)
+       · 파크구술 전용 필터 235
+       · 국가자격 구술·실기 연습 43 (life 14 · senior 15 · youth 14)
+       · 생체·노인·유소년 필기 9과목 × 20 = 180 4지선다 (data/written_bank.json 과 100% 일치)
+       · 금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 0건
   4. manifest.json 아이콘 · PNG 해상도
   5. 단일 실행 HTML(downloads/parkgolf-lockquiz.html) 존재·내용 일치
   6. GitHub Actions 워크플로 필수 단계 포함 · SYSTEM_ALERT_WINDOW 금지 가드 포함
   7. patch-android-manifest.py 정적 점검 (POST_NOTIFICATIONS 추가 · 금지 권한 검사)
+  8. v4 기능 정적 점검 (4지선다 UI min-height 48px · 공식 기출 링크 6개 · TTS 자동 정지 훅)
 
 실행: python3 scripts/verify-package.py
 """
@@ -55,13 +57,20 @@ REQUIRED_IDS = [
     "clockTime", "clockDate", "goalProg", "goalBar", "streakTxt", "streakSub", "trackInfo", "trackPillText", "btnTrackSheet",
     "doneBanner", "doneBannerTxt", "btnDoneReview", "qCard", "btnFav", "btnSpeak", "btnGoWrong", "swipeHint", "unlockBar", "unlockKnob", "unlockText",
     "scrReview", "searchInput", "btnSearchClear", "typeChips", "trackChips", "modeChips", "cntOx", "cntShort", "cntOral", "cntWrong", "cntFav",
-    "stAcc", "stAccBar", "stDone", "stDoneBar", "stNumbers", "btnStartWrongPractice", "btnStartFavPractice", "btnTimeAttack", "taBest", "searchInfo", "bankList", "btnLoadMore",
+    "cntBasic", "cntAdv", "cntCoach", "cntJudge", "cntOralTrack",
+    "stAcc", "stAccBar", "stDone", "stDoneBar", "stNumbers", "btnStartWrongPractice", "btnStartFavPractice", "btnTimeAttack", "taBest", "searchInfo", "bankList", "btnLoadMore", "btnGoWritten",
+    "scrWritten", "wrCount", "wrSearchInput", "wrSearchClear", "subjectChips", "btnWrittenQuiz", "wrInfo", "wrStat", "writtenList", "btnWrLoadMore", "btnGoOfficial",
+    "scrOfficial", "linkKspoExam", "linkKspoMain", "linkKspoSchedule", "linkKspoLicense", "linkKpgaCert", "linkKpgaMain",
     "scrSettings", "goalSeg", "timeToggle1", "timeToggle2", "timeToggle3", "timeInput1", "timeInput2", "timeInput3", "btnApplyNotif", "notifStatus",
-    "btnThemeDark", "btnThemeLight", "fontSeg", "btnCopyEmail", "btnExport", "btnImport", "fileImport", "btnPasteImport", "backupStatus", "settingsTrackName",
+    "btnThemeDark", "btnThemeLight", "fontSeg", "btnCopyEmail", "btnExport", "btnImport", "fileImport", "btnPasteImport", "backupStatus", "settingsTrackName", "btnOpenOfficialFromSettings",
     "sheetTrack", "sheetTrackList", "sheetClose", "modalPractice", "practiceCard", "btnPracticeNext", "btnPracticeFav", "btnPracticeClose",
     "modalTA", "btnTAStart", "taTime", "taScore", "taCombo", "taCorrect", "taQ", "taO", "taX", "taFeedback", "btnTAEnd", "taResult", "btnTARetry", "btnTAFinish", "btnTAClose", "taBestIn", "taPoolInfo",
     "modalPaste", "pasteArea", "btnDoPasteImport", "modalCopy", "copyOut", "btnCopyOut", "toast", "tabbar"
 ]
+
+WRITTEN_SUBJECTS = ["스포츠교육학", "한국체육사", "운동역학", "운동생리학", "스포츠사회학", "스포츠심리학", "스포츠윤리", "노인체육론", "유아체육론"]
+WRITTEN_SRC = "체육지도자 필기 핵심 개념 · 자체 제작 4지선다"
+ALLOWED_LINK_HOSTS = ("sqms.kspo.or.kr", "www.kpga7330.com")
 
 
 def main():
@@ -73,7 +82,10 @@ def main():
         "www/icon-192.png", "www/icon-512.png", "www/icon-maskable-512.png",
         "resources/icon.png", "resources/icon-foreground.png", "resources/icon-background.png",
         "scripts/patch-android-manifest.py", "scripts/build.py", "scripts/make-icons.py", "scripts/verify-package.py",
-        "data/cert_bank_900.json", "data/national_tracks.json", "data/bank_stats.json",
+        "scripts/make_written_bank.py", "scripts/written_src/ped.json", "scripts/written_src/hist.json", "scripts/written_src/bio.json",
+        "scripts/written_src/phy.json", "scripts/written_src/soc.json", "scripts/written_src/psy.json", "scripts/written_src/eth.json",
+        "scripts/written_src/old.json", "scripts/written_src/kid.json",
+        "data/cert_bank_900.json", "data/national_tracks.json", "data/written_bank.json", "data/bank_stats.json",
         "src/index.html", "src/style.css", "src/app.js",
         "tests/test_lockquiz.js",
     ]:
@@ -82,30 +94,20 @@ def main():
         if fp.exists():
             ok(f"파일 존재: downloads/{fp.name}")
         else:
-            print(f"  [SKIP] downloads/{fp.name} 없음 — 압축 해제된 저장소 단독 환경(작업 공간 밖 산출물)")
+            print(f"  [SKIP] downloads/{fp.name} 없음 — 저장소 단독 환경")
 
     print("== 2. JSON / YAML 파싱 ==")
     manifest = cfg = pkg = stats = None
-    try:
-        manifest = json.loads((ROOT / "www/manifest.json").read_text(encoding="utf-8"))
-        ok("www/manifest.json JSON 파싱 성공")
-    except Exception as e:
-        fail(f"www/manifest.json 파싱 실패: {e}")
-    try:
-        cfg = json.loads((ROOT / "capacitor.config.json").read_text(encoding="utf-8"))
-        ok("capacitor.config.json JSON 파싱 성공")
-    except Exception as e:
-        fail(f"capacitor.config.json 파싱 실패: {e}")
-    try:
-        pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
-        ok("package.json JSON 파싱 성공")
-    except Exception as e:
-        fail(f"package.json 파싱 실패: {e}")
-    try:
-        stats = json.loads((ROOT / "data/bank_stats.json").read_text(encoding="utf-8"))
-        ok("data/bank_stats.json JSON 파싱 성공")
-    except Exception as e:
-        fail(f"data/bank_stats.json 파싱 실패: {e}")
+    for name, var in (("www/manifest.json", "manifest"), ("capacitor.config.json", "cfg"), ("package.json", "pkg"), ("data/bank_stats.json", "stats")):
+        try:
+            obj = json.loads((ROOT / name).read_text(encoding="utf-8"))
+            ok(f"{name} JSON 파싱 성공")
+            if var == "manifest": manifest = obj
+            elif var == "cfg": cfg = obj
+            elif var == "pkg": pkg = obj
+            else: stats = obj
+        except Exception as e:
+            fail(f"{name} 파싱 실패: {e}")
 
     try:
         import yaml
@@ -150,15 +152,15 @@ def main():
         n = html.count(token)
         (ok if n == 0 else fail)(f"{label} 잔존 {n}건")
 
-    # 외부 CDN 리소스 0 (앵커 href·JSON 안의 공식 링크 문자열은 제외)
     no_script = re.sub(r'<script id="bankData"[^>]*>.*?</script>', "", html, flags=re.S)
     no_script = re.sub(r"<script[^>]*>.*?</script>", "", no_script, flags=re.S)
-    ext_res = re.findall(r'(?:src|href)\s*=\s*"(https?://[^"]+)"', no_script)
-    ext_res = [u for u in ext_res if not u.startswith("https://sqms.kspo.or.kr") and not u.startswith("mailto:")]
-    if ext_res:
-        fail(f"외부 리소스(CDN) 링크 발견: {ext_res}")
+    ext_res = re.findall(r'(?:src|href)\s*=\s*"([^"]+)"', no_script)
+    ext_res = [u for u in ext_res if u.startswith(("http://", "https://")) and "://" in u]
+    bad_ext = [u for u in ext_res if not any(h in u for h in ALLOWED_LINK_HOSTS) and not u.startswith("mailto:")]
+    if bad_ext:
+        fail(f"허용되지 않은 외부 리소스 링크: {bad_ext}")
     else:
-        ok("외부 CDN 리소스 0건 (오프라인 동작)")
+        ok(f"외부 CDN 리소스 0건 (오프라인 동작) · 공식 링크만 {len(ext_res)}개")
     if "<script src" in html.lower() or "@import" in html:
         fail("외부 스크립트/CSS import 존재")
     else:
@@ -186,9 +188,6 @@ def main():
     else:
         ok(f"필수 UI id {len(REQUIRED_IDS)}개 존재")
 
-    dyn = set(re.findall(r"\$\('([A-Za-z]+)'\s*\+", html))
-    ok(f"동적 id 접두사: {sorted(dyn)}")
-
     scripts = re.findall(r"<script(?![^>]*\bsrc=)([^>]*)>(.*?)</script>", html, re.S)
     json_scripts = [(a, b) for a, b in scripts if "application/json" in a]
     js_scripts = [b for a, b in scripts if "application/json" not in a]
@@ -205,68 +204,145 @@ def main():
         fail(f"은행 데이터 JSON 파싱 실패: {e}")
 
     if bank:
-        ox, sh, oral = bank.get("ox", []), bank.get("short", []), bank.get("oral", [])
-        if (len(ox), len(sh), len(oral)) == (312, 300, 245) and len(ox) + len(sh) + len(oral) == 857:
-            ok("문항 수: OX 312 · 단답 300 · 구술·면접 245 = 총 857 (파크골프 814 + 국가자격 43)")
+        ox, sh, oral, mc = bank.get("ox", []), bank.get("short", []), bank.get("oral", []), bank.get("mc", [])
+        if (len(ox), len(sh), len(oral), len(mc)) == (312, 300, 245, 180) and sum(map(len, (ox, sh, oral, mc))) == 1037:
+            ok("문항 수: OX 312 · 단답 300 · 구술·면접 245 · 4지선다 180 = 총 1,037")
         else:
-            fail(f"문항 수 불일치: {len(ox)} / {len(sh)} / {len(oral)}")
-        allids = [x["id"] for t in (ox, sh, oral) for x in t]
-        if len(set(allids)) == 857:
-            ok("문항 id 857개 전부 고유")
+            fail(f"문항 수 불일치: {len(ox)} / {len(sh)} / {len(oral)} / {len(mc)}")
+        all_items = [x for t in (ox, sh, oral, mc) for x in t]
+        allids = [x["id"] for x in all_items]
+        if len(set(allids)) == 1037:
+            ok("문항 id 1,037개 전부 고유")
         else:
             fail(f"문항 id 중복: {len(allids) - len(set(allids))}건")
-        # 출처 정리: 금지 키워드 잔존 0건 (대소문자 무관, 전 필드 검사)
+
+        # 금지 출처 키워드 0건
         banned_terms = ("khs_lab", "khs", "국민건강안전연구소", "스포츠안전재단", "안전교실", "ep.")
-        source_keys = ("q", "a", "exp", "point", "ref", "src", "source", "basis")
+        source_keys = ("q", "a", "exp", "point", "ref", "src", "source", "basis", "subject", "choices")
         banned_hits = []
-        for t in (ox, sh, oral):
-            for x in t:
-                for k in source_keys:
-                    v = x.get(k)
-                    if isinstance(v, str) and any(w in v.lower() for w in banned_terms):
+        for x in all_items:
+            for k in source_keys:
+                v = x.get(k)
+                vals = v if isinstance(v, list) else [v]
+                for vv in vals:
+                    if isinstance(vv, str) and any(w in vv.lower() for w in banned_terms):
                         banned_hits.append(x.get("id") + ":" + k)
         (ok if not banned_hits else fail)("금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 잔존 0건" if not banned_hits else f"금지 출처 잔존: {banned_hits[:5]}")
-        # 원본 cert_bank_900.json(출처 정리 후 822문항) 100% 반영
+
+        # 파크골프 814 보존 + 정직한 트랙 재매핑
         cert_raw = json.loads((ROOT / "data/cert_bank_900.json").read_text(encoding="utf-8"))
         cert_ids = [x["id"] for tp in ("ox", "short", "oral") for x in cert_raw[tp]]
-        cert_total = len(cert_ids)
+        cert_oral_ids = {x["id"] for x in cert_raw["oral"]}
         idset = set(allids)
-        if cert_total == 814 and all(i in idset for i in cert_ids):
+        if len(cert_ids) == 814 and all(i in idset for i in cert_ids):
             ok("cert_bank_900.json 814문항 100% 앱에 반영")
         else:
-            fail(f"cert_bank_900.json 반영 이상: {cert_total}문항 / 누락 {sum(1 for i in cert_ids if i not in idset)}개")
-        nat = [x for t in (ox, sh, oral) for x in t if x.get("src")]
+            fail(f"cert_bank 반영 이상: {len(cert_ids)}문항 / 누락 {sum(1 for i in cert_ids if i not in idset)}개")
+        park = [x for x in all_items if x.get("grp") == "park"]
+        ptr = Counter(x.get("tr") for x in park)
+        expect_park = Counter({"basic": 148, "adv": 150, "coach": 222, "judge": 294})
+        if len(park) == 814 and ptr == expect_park:
+            ok("파크골프 814 트랙: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294")
+        else:
+            fail(f"파크골프 트랙 분포 이상: {len(park)} {dict(ptr)}")
+        if not any(x.get("tr") in ("p1", "p2") for x in all_items):
+            ok("억지 라벨 p1/p2 제거")
+        else:
+            fail("p1/p2 라벨 잔존")
+        park_oral = [x for x in park if x.get("grp") == "park" and x["id"] in cert_oral_ids]
+        if len(park_oral) == 235 and all(x in park for x in park_oral):
+            ok("파크구술 전용 필터 대상 235문항 (파크골프 oral 전체)")
+        else:
+            fail(f"파크구술 235문항 이상: {len(park_oral)}")
+        if len([x for x in oral if x["id"] in cert_oral_ids]) == 235:
+            ok("구술·면접 245 = 파크구술 235 + 국가자격 연습 구술 10")
+        else:
+            fail("파크구술 235 + 연습 10 분해 이상")
+
+        # 국가자격 구술·실기 연습 43
+        nat = [x for x in all_items if x.get("grp") == "practice"]
         trc = Counter(x.get("tr") for x in nat)
         if len(nat) == 43 and trc == Counter({"life": 14, "senior": 15, "youth": 14}):
-            ok("국가자격 연습 43문항 (생활 14 · 노인 15 · 유소년 14)")
+            ok("국가자격 구술·실기 연습 43문항 (생활 14 · 노인 15 · 유소년 14)")
         else:
-            fail(f"국가자격 문항 분포 이상: {len(nat)} {dict(trc)}")
+            fail(f"국가자격 연습 분포 이상: {len(nat)} {dict(trc)}")
         if all(x.get("src") == "자체 핵심 연습 · 저작권 준수" and x.get("official", "").startswith("https://sqms.kspo.or.kr") for x in nat):
             ok("국가자격 43문항 모두 '자체 핵심 연습 · 저작권 준수' 배지 + sqms.kspo.or.kr 공식 링크")
         else:
-            fail("국가자격 문항 배지/공식 링크 누락")
+            fail("국가자격 43문항 배지/공식 링크 누락")
         if "nlife-or4" not in idset and "nyouth-or4" not in idset:
             ok("KHS_LAB 근거 2문항(nlife-or4 · nyouth-or4) 삭제 확인")
         else:
             fail("nlife-or4 / nyouth-or4 가 아직 남아 있음")
         fc_deleted = ("ox219", "ox231", "ox254", "sh205", "sh206", "sh244", "or124", "or184")
         left = [i for i in fc_deleted if i in idset]
-        (ok if not left else fail)("2026 팩트체크 삭제 8건(ox219·ox231·ox254·sh205·sh206·sh244·or124·or184) 미포함" if not left else f"팩트체크 삭제 문항 잔존: {left}")
-        tr_all = Counter(x.get("tr") for t in (ox, sh, oral) for x in t)
-        expect_tr = Counter({"p2": 370, "p1": 150, "judge": 294, "life": 14, "senior": 15, "youth": 14})
-        if tr_all == expect_tr:
-            ok("트랙 분포: 지도사 2급 370 · 지도사 1급 150 · 심판 294 · 생활 14 · 노인 15 · 유소년 14")
+        (ok if not left else fail)("2026 팩트체크 삭제 8건 미포함" if not left else f"팩트체크 삭제 문항 잔존: {left}")
+
+        # 생체·노인·유소년 필기 9과목 × 20 4지선다
+        wraw = json.loads((ROOT / "data/written_bank.json").read_text(encoding="utf-8"))
+        witems = wraw.get("items", [])
+        if len(witems) == 180 and len(mc) == 180:
+            ok("data/written_bank.json 180문항 = 앱 4지선다 180문항")
         else:
-            fail(f"트랙 분포 이상: {dict(tr_all)}")
-        if (stats and stats.get("total") == 857 and stats.get("source_cert_preserved") is True
-                and stats.get("cert_bank_items") == 814 and stats.get("national_items") == 43
-                and stats.get("banned_source_hits") == 0):
-            ok("bank_stats.json 이 은행 데이터와 일치(857 · cert 814+국가 43 · 금지 출처 0)")
+            fail(f"필기 문항 수 이상: json {len(witems)} / app {len(mc)}")
+        wsub = Counter(x.get("subject") for x in mc)
+        if len(wsub) == 9 and all(wsub[s] == 20 for s in WRITTEN_SUBJECTS):
+            ok("필기 9과목 × 20문항 = 180 (스포츠교육학·한국체육사·운동역학·운동생리학·스포츠사회학·스포츠심리학·스포츠윤리·노인체육론·유아체육론)")
+        else:
+            fail(f"필기 과목 분포 이상: {dict(wsub)}")
+        wtr = Counter(x.get("tr") for x in mc)
+        if wtr == Counter({"life": 140, "senior": 20, "youth": 20}):
+            ok("필기 트랙: 공통 7과목 life 140 · 노인체육론 senior 20 · 유아체육론 youth 20")
+        else:
+            fail(f"필기 트랙 분포 이상: {dict(wtr)}")
+        wbad = []
+        for x in mc:
+            if not isinstance(x.get("choices"), list) or len(x["choices"]) != 4 or len(set(x["choices"])) != 4:
+                wbad.append(x.get("id") + ":choices")
+            if not isinstance(x.get("ans"), int) or not (0 <= x["ans"] <= 3):
+                wbad.append(x.get("id") + ":ans")
+            if not x.get("exp") or not x.get("ref") or not x.get("q"):
+                wbad.append(x.get("id") + ":field")
+            if x.get("src") != WRITTEN_SRC or x.get("cat") != x.get("subject"):
+                wbad.append(x.get("id") + ":src")
+            subj = x.get("subject")
+            want_tr = "senior" if subj == "노인체육론" else ("youth" if subj == "유아체육론" else "life")
+            if x.get("tr") != want_tr:
+                wbad.append(x.get("id") + ":tr")
+        (ok if not wbad else fail)("필기 4지선다 180문항: 보기 4개·고유·정답 0~3·해설·근거·자체 제작 src 정합" if not wbad else f"필기 4지선다 이상: {wbad[:6]}")
+        # written_bank.json 과 앱 mc 100% 동일
+        wmap = {x["id"]: x for x in witems}
+        wdiff = 0
+        for x in mc:
+            s = wmap.get(x["id"])
+            if not s or s["q"] != x.get("q") or s["choices"] != x.get("choices") or s["ans"] != x.get("ans") or s["exp"] != x.get("exp") or s["subject"] != x.get("subject") or s["tr"] != x.get("tr"):
+                wdiff += 1
+        (ok if wdiff == 0 else fail)("written_bank.json 180문항 내용 100% 동일 (질문·보기·정답·해설·과목)" if wdiff == 0 else f"written_bank.json 불일치 {wdiff}건")
+        # 정답 위치 균형
+        ad = Counter(x.get("ans") for x in mc)
+        if all(ad[i] >= 30 for i in range(4)):
+            ok(f"필기 4지선다 정답 위치 균형: {dict(sorted(ad.items()))}")
+        else:
+            fail(f"필기 정답 위치 편중: {dict(ad)}")
+
+        # bank_stats.json 일치
+        if (stats and stats.get("total") == 1037 and stats.get("version") == "4.0.0"
+                and stats.get("by_type", {}).get("mc") == 180
+                and stats.get("park", {}).get("total") == 814
+                and stats.get("park", {}).get("oral") == 235
+                and stats.get("park", {}).get("by_track", {}) == {"basic": 148, "adv": 150, "coach": 222, "judge": 294}
+                and stats.get("written", {}).get("total") == 180
+                and stats.get("national_items") == 43
+                and stats.get("cert_bank_items") == 814
+                and stats.get("banned_source_hits") == 0
+                and stats.get("ids_unique") is True):
+            ok("bank_stats.json 이 은행 데이터와 일치 (1037 · park 814 basic/adv/coach/judge · oral 235 · written 180 · 금지 출처 0)")
         else:
             fail("bank_stats.json 불일치")
+
         # 각 문항 필수 필드
         bad = []
-        for tname, arr in (("ox", ox), ("short", sh), ("oral", oral)):
+        for tname, arr in (("ox", ox), ("short", sh), ("oral", oral), ("mc", mc)):
             for x in arr:
                 if not (x.get("q") and x.get("cat") and x.get("ref") and x.get("tr")):
                     bad.append(x.get("id"))
@@ -279,7 +355,7 @@ def main():
         if bad:
             fail(f"필수 필드 누락 문항 {len(bad)}개: {bad[:5]}")
         else:
-            ok("857문항 필수 필드(질문·분야·근거·해설/정답/모범답안·포인트) 완비")
+            ok("1,037문항 필수 필드(질문·분야·근거·해설/정답/모범답안·포인트·보기) 완비")
 
     for i, sc in enumerate(js_scripts):
         bad_ctrl = [c for c in sc if ord(c) < 32 and c not in "\n\r\t"]
@@ -309,24 +385,45 @@ def main():
     else:
         print("  [SKIP] node 없음 — JS 문법(node --check) 검사 생략")
 
-    hrefs = re.findall(r'<a\b[^>]*?href="([^"]*)"[^>]*>', html)
-    dead = [h for h in hrefs if h.strip() in ("", "#")]
-    (ok if not dead else fail)(f"빈 링크(href=\"\") 0건 (정적 href {len(hrefs)}개)" if not dead else f"빈 링크 발견: {dead}")
-    ext_links = sorted(set(h.split("?")[0] for h in hrefs if h.startswith("http")))
+    # 링크 검사
+    anchors = re.findall(r'<a\b([^>]*?)href="([^"]*)"([^>]*)>', html)
+    dead = [h for _, h, _ in anchors if h.strip() in ("", "#")]
+    (ok if not dead else fail)(f"빈 링크(href=\"\") 0건 (정적 href {len(anchors)}개)" if not dead else f"빈 링크 발견: {dead}")
+    ext_anchors = [(a + c, h) for a, h, c in anchors if h.startswith("http")]
+    ext_links = sorted(set(h.split("?")[0] for _, h in ext_anchors))
     ok(f"외부 공식 링크 {len(ext_links)}개: " + ", ".join(ext_links))
-    if all("sqms.kspo.or.kr" in u for u in ext_links) and len(ext_links) >= 3:
-        ok("공식 기출 링크가 모두 sqms.kspo.or.kr (저작권 준수)")
+    required_links = [
+        "https://sqms.kspo.or.kr/exam/wrQnaList.kspo",
+        "https://sqms.kspo.or.kr/main/main.kspo",
+        "https://sqms.kspo.or.kr/info/licenseInfo.kspo",
+        "https://sqms.kspo.or.kr/info/schedPlan.kspo",
+        "https://www.kpga7330.com/park-golf/certification",
+        "https://www.kpga7330.com/",
+    ]
+    miss_links = [u for u in required_links if u not in ext_links]
+    (ok if not miss_links else fail)("공식 기출 링크 6개 모두 포함 (KSPO 4 + 대한파크골프협회 2)" if not miss_links else f"공식 링크 누락: {miss_links}")
+    if ext_links and all(any(h in u for h in ALLOWED_LINK_HOSTS) for u in ext_links):
+        ok("모든 외부 링크가 sqms.kspo.or.kr 또는 www.kpga7330.com (지어낸 URL 없음)")
     else:
-        fail("외부 링크가 sqms.kspo.or.kr 로만 구성되지 않음")
-    if any(h.startswith("mailto:khslab@naver.com") for h in hrefs):
+        fail("허용되지 않은 외부 링크 존재")
+    bad_target = [h for attrs, h in ext_anchors if ("target=\"_blank\"" not in attrs or "noopener" not in attrs or "noreferrer" not in attrs)]
+    (ok if not bad_target else fail)("모든 외부 링크 target=_blank + rel=noopener noreferrer" if not bad_target else f"새 창/noopener 누락: {bad_target}")
+    if any(h.startswith("mailto:khslab@naver.com") for _, h, _ in anchors):
         ok("문의 메일 링크 mailto:khslab@naver.com")
     else:
         fail("문의 메일 링크 누락")
+
     for need in ['<link rel="manifest" href="manifest.json">', '<meta name="theme-color" content="#0B3D2E">',
                  'rel="apple-touch-icon"', "serviceWorker.register('./sw.js')",
-                 "#0B3D2E", "#D4AF37", "#F8F4E8", "sqms.kspo.or.kr"]:
+                 "#0B3D2E", "#D4AF37", "#F8F4E8", "sqms.kspo.or.kr", "kpga7330.com",
+                 "기초 규칙", "심화 규칙·판정", "파크구술", "생체 필기", "공식 기출", "4지선다", "별도 PDF로 공개하지 않으므로"]:
         (ok if need in html else fail)(f"필수 요소 포함: {need[:56]}" if need in html else f"필수 요소 누락: {need}")
-    # 네이티브 한국어 읽어주기 (v2) 정적 확인
+    if "잠금화면" not in html:
+        ok("마케팅 과장 표현 '잠금화면' 0건")
+    else:
+        fail("'잠금화면' 표현 잔존")
+
+    # 네이티브 한국어 읽어주기 + 자동 정지 훅
     tts_marks = [
         ("capPlugin('TextToSpeech')", "Capacitor TextToSpeech 플러그인 호출"),
         ("lang: 'ko-KR', rate: 0.95, pitch: 1.0, volume: 1.0, category: 'ambient'", "네이티브 TTS 옵션 ko-KR·0.95·1.0·ambient"),
@@ -335,6 +432,11 @@ def main():
         ("이 기기에서는 읽어주기를 지원하지 않아요.", "둘 다 없을 때만 안내 토스트"),
         ("function cleanTtsText", "읽어주기 텍스트 정제 함수"),
         ('js-fb-speak', "해설·모범 답안 읽기 버튼"),
+        ("document.addEventListener('visibilitychange'", "visibilitychange 자동 정지 훅"),
+        ("window.addEventListener('pagehide'", "pagehide 자동 정지 훅"),
+        ("addListener('appStateChange'", "Capacitor appStateChange 자동 정지 훅"),
+        ("function initBackdropHooks", "백그라운드 자동 정지 초기화 함수"),
+        ("function stopSpeak", "공용 stopSpeak()"),
     ]
     for mark, label in tts_marks:
         (ok if mark in html else fail)(f"TTS: {label}" if mark in html else f"TTS 누락: {label} ({mark})")
@@ -343,11 +445,31 @@ def main():
     else:
         fail("TTS: 피드백 읽기 버튼 마크업 부족")
 
+    # 4지선다 UI
+    mc_marks = [
+        ("js-mc-area", "4지선다 보기 영역 마크업(잠금·연습 공용)"),
+        ("js-mc-choices", "4지선다 보기 컨테이너"),
+        ("card.answerMC = function", "4지선다 채점 함수"),
+        ("mcBtn", "4지선다 버튼 클래스"),
+        ("min-height: 48px", "4지선다 버튼 최소 높이 48px"),
+        ("TYPE_LABEL = { ox: 'OX', short: '단답', oral: '구술 · 면접', mc: '4지선다' }", "유형 라벨 4지선다"),
+    ]
+    for mark, label in mc_marks:
+        (ok if mark in html else fail)(f"4지선다 UI: {label}" if mark in html else f"4지선다 UI 누락: {label} ({mark})")
+    if html.count("js-mc-area") >= 2 and html.count("js-mc-choices") >= 2:
+        ok("4지선다 UI: 잠금 카드·연습 카드 2곳에 보기 영역 포함")
+    else:
+        fail("4지선다 UI: 보기 영역 마크업 부족")
+    if html.count("js-mc-area") >= 2 and "min-height: 48px" in html and ".mcBtn.ok" in html and ".mcBtn.bad" in html:
+        ok("4지선다 UI: 정답 초록(.ok)·오답 빨강(.bad) 스타일 포함")
+    else:
+        fail("4지선다 정오답 색 스타일 누락")
+
     print("== 4. manifest.json / capacitor.config.json / package.json 내용 ==")
     if manifest:
         checks = [
-            (manifest.get("name") == "파크골프 자격증 잠금퀴즈", "manifest name = 파크골프 자격증 잠금퀴즈"),
-            (manifest.get("short_name") == "잠금퀴즈", "manifest short_name = 잠금퀴즈"),
+            ("파크퀴즈" in manifest.get("name", ""), "manifest name 에 파크퀴즈 포함"),
+            (manifest.get("short_name") == "파크퀴즈", "manifest short_name = 파크퀴즈"),
             (manifest.get("start_url") == "./index.html", "manifest start_url = ./index.html"),
             (manifest.get("display") == "standalone", "manifest display = standalone"),
             (manifest.get("theme_color") == "#0B3D2E", "manifest theme_color = #0B3D2E"),
@@ -380,11 +502,14 @@ def main():
         for cond, label in checks:
             (ok if cond else fail)(f"capacitor.config: {label}")
     if pkg:
+        eq_list = [("version", pkg.get("version"), "4.0.0", "package.json version 4.0.0")]
         deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
         for name, ver in [("@capacitor/core", "^6.2.4"), ("@capacitor/cli", "^6.2.4"), ("@capacitor/android", "^6.2.4"),
                           ("@capacitor/local-notifications", "^6.1.3"), ("@capacitor/filesystem", "^6.0.4"), ("@capacitor/share", "^6.0.4"),
                           ("@capacitor-community/text-to-speech", "^5.1.0")]:
-            (ok if deps.get(name) == ver else fail)(f"package.json 의존성: {name} {deps.get(name, '없음')}" + ("" if deps.get(name) == ver else f" (기대 {ver})"))
+            eq_list.append(("dep:" + name, deps.get(name), ver, f"package.json 의존성: {name} {deps.get(name, '없음')}"))
+        for _, got, want, label in eq_list:
+            (ok if got == want else fail)(label)
         lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))
         pk = lock.get("packages", {})
         for name, want in [("@capacitor/local-notifications", "6.1.3"), ("@capacitor/filesystem", "6.0.4"), ("@capacitor/share", "6.0.4"), ("@capacitor/android", "6.2.4"), ("@capacitor/core", "6.2.4"),
@@ -423,13 +548,13 @@ def main():
             ok("단일 HTML: Capacitor 전용 태그 제거됨")
         else:
             fail("단일 HTML에 Capacitor 전용 태그 잔존")
-        if 'id="bankData"' in st and "serviceWorker.register" in st and "https://sqms.kspo.or.kr" in st:
+        if 'id="bankData"' in st and "serviceWorker.register" in st and "https://sqms.kspo.or.kr/exam/wrQnaList.kspo" in st and "https://www.kpga7330.com/park-golf/certification" in st:
             ok("단일 HTML: 문항 데이터·SW 등록 스크립트·공식 링크 포함")
         else:
             fail("단일 HTML 내용 누락")
         bank_single = json.loads(re.search(r'<script id="bankData" type="application/json">(.*?)</script>', st, re.S).group(1))
-        if sum(len(v) for v in bank_single.values()) == 857:
-            ok("단일 HTML 문항 857개 포함")
+        if sum(len(v) for v in bank_single.values()) == 1037:
+            ok("단일 HTML 문항 1,037개 포함 (OX 312 · 단답 300 · 구술 245 · 4지선다 180)")
         else:
             fail("단일 HTML 문항 수 불일치")
     else:
@@ -449,7 +574,6 @@ def main():
     ]
     for cond, label in checks:
         (ok if cond else fail)(label)
-    # patch_app_name 실제 동작 검증 (임시 strings.xml)
     try:
         import importlib.util
         spec = importlib.util.spec_from_file_location("patch_android_manifest", str(ROOT / "scripts/patch-android-manifest.py"))

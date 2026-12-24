@@ -1,15 +1,16 @@
 {
   "name": "parkgolf-lockquiz",
-  "version": "1.0.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "파크골프 자격증 잠금퀴즈 — 잠금화면처럼 매일 푸는 파크골프 지도사·심판·국가자격증 문제은행 (Capacitor Android)",
+  "description": "파크퀴즈 — 파크골프 자격증 문제은행 (파크골프 814 + 생체·노인·유소년 필기 9과목 4지선다 180 + 구술·실기 연습 43, Capacitor Android)",
   "scripts": {
     "add:android": "cap add android",
     "sync": "cap sync android",
     "open:android": "cap open android",
     "assets": "capacitor-assets generate --android --iconBackgroundColor '#0E5A41' --iconBackgroundColorDark '#04231A' --splashBackgroundColor '#0B3D2E' --splashBackgroundColorDark '#04090A'",
     "build:debug": "cd android && ./gradlew assembleDebug",
-    "build:release": "cd android && ./gradlew bundleRelease"
+    "build:release": "cd android && ./gradlew bundleRelease",
+    "written": "python3 scripts/make_written_bank.py"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^5.1.0",

@@ -1,24 +1,34 @@
 /* =====================================================================
-   파크골프 자격증 잠금퀴즈 — 앱 로직 (Capacitor 6 오프라인 웹앱)
-   KHS_LAB · com.khslab.parkgolflockquiz · v1.0.0 (2026 공식규정 반영 814+43)
+   파크퀴즈 — 앱 로직 (Capacitor 6 오프라인 웹앱) v4.0.0
+   KHS_LAB · com.khslab.parkgolflockquiz
+   파크골프 814(기초 규칙·심화 규칙·판정·지도자·심판·파크구술)
+   + 생체·노인·유소년 필기 9과목 4지선다 180
+   + 국가자격 구술·실기 연습 43 = 1,037문항
    ===================================================================== */
 (function () {
   'use strict';
 
   var LS_KEY = 'parkgolfLockQuiz_v1';
-  var APP_VERSION = '1.0.0';
-  var OFFICIAL_URL = 'https://sqms.kspo.or.kr/main/main.kspo';
-  var TYPE_LABEL = { ox: 'OX', short: '단답', oral: '구술 · 면접' };
+  var APP_VERSION = '4.0.0';
+  var OFFICIAL_URL = 'https://sqms.kspo.or.kr/exam/wrQnaList.kspo';
+  var TYPE_LABEL = { ox: 'OX', short: '단답', oral: '구술 · 면접', mc: '4지선다' };
+  var TYPE_ORDER = ['ox', 'short', 'oral', 'mc'];
+  var TYPE_WEIGHT = { ox: 4, short: 3, oral: 2, mc: 4 };
+  var MC_LETTERS = ['①', '②', '③', '④'];
+  var WRITTEN_SUBJECTS = ['스포츠교육학', '한국체육사', '운동역학', '운동생리학', '스포츠사회학', '스포츠심리학', '스포츠윤리', '노인체육론', '유아체육론'];
+  var WR_TRACK_LABEL = { life: '공통 7과목', senior: '노인 필수', youth: '유소년 필수' };
+  var PRACTICE_SRC = '자체 핵심 연습 · 저작권 준수';
+  var WRITTEN_SRC = '체육지도자 필기 핵심 개념 · 자체 제작 4지선다';
   var TRACKS = [
-    { id: 'all', name: '전체 분야', short: '전체', sub: '파크골프 814 + 국가자격 연습 43' },
-    { id: 'p2', name: '파크골프 지도사 2급', short: '지도사 2급', sub: '파크골프 지도자 · 기초 경기규칙' },
-    { id: 'p1', name: '파크골프 지도사 1급', short: '지도사 1급', sub: '심화 경기규칙 · 운영/판정' },
-    { id: 'judge', name: '파크골프 심판', short: '심판', sub: '심판 규정 · 자격검정' },
-    { id: 'life', name: '생활스포츠지도사 2급', short: '생활 2급', sub: '자체 핵심 연습 · 저작권 준수' },
-    { id: 'senior', name: '노인스포츠지도사', short: '노인', sub: '자체 핵심 연습 · 저작권 준수' },
-    { id: 'youth', name: '유소년스포츠지도사', short: '유소년', sub: '자체 핵심 연습 · 저작권 준수' }
+    { id: 'all', name: '전체 분야', short: '전체', sub: '파크골프 814 + 필기 180 + 구술·실기 연습 43' },
+    { id: 'basic', name: '기초 규칙', short: '기초 규칙', sub: '경기규칙 기초 148문항' },
+    { id: 'adv', name: '심화 규칙·판정', short: '심화 규칙', sub: '경기규칙 심화 150문항' },
+    { id: 'coach', name: '지도자', short: '지도자', sub: '지도자 과목 222문항' },
+    { id: 'judge', name: '심판', short: '심판', sub: '심판 과목 294문항' },
+    { id: 'oral', name: '파크구술', short: '파크구술', sub: '파크골프 구술·면접 235문항' },
+    { id: 'written', name: '생체·노인·유소년 필기', short: '생체 필기', sub: '9과목 4지선다 180문항' },
+    { id: 'practice', name: '국가자격 구술·실기 연습', short: '구술·실기 연습', sub: '자체 핵심 연습 43문항' }
   ];
-  var NATIONAL_TRACKS = ['life', 'senior', 'youth'];
   var GOALS = [5, 10, 20, 30];
   var DEFAULT_TIMES = ['08:00', '12:30', '20:30'];
   var NOTIF_BASE_ID = 4100;
@@ -40,7 +50,9 @@
     for (var i = 0; i < TRACKS.length; i++) if (TRACKS[i].id === id) return TRACKS[i];
     return TRACKS[0];
   }
+  var NATIONAL_TRACK_LABEL = { life: '생활 2급', senior: '노인', youth: '유소년' };
   function shortTrackName(id) {
+    if (NATIONAL_TRACK_LABEL[id]) return NATIONAL_TRACK_LABEL[id];
     var t = trackById(id);
     return t.id === 'all' ? '전체' : t.short;
   }
@@ -76,13 +88,16 @@
   var RAW = JSON.parse($('bankData').textContent);
   var ITEMS = [];
   var BY_ID = {};
-  ['ox', 'short', 'oral'].forEach(function (tp) {
+  ['ox', 'short', 'oral', 'mc'].forEach(function (tp) {
     (RAW[tp] || []).forEach(function (x) {
       var it = {};
       for (var k in x) if (Object.prototype.hasOwnProperty.call(x, k)) it[k] = x[k];
       it.type = tp;
-      it.tr = x.tr || 'p2';
-      it.isNat = !!x.src;
+      it.tr = x.tr || 'basic';
+      it.grp = x.grp || (tp === 'mc' ? 'written' : (x.src ? 'practice' : 'park'));
+      it.isWritten = it.grp === 'written';
+      it.isPark = it.grp === 'park';
+      it.isNat = (it.grp === 'practice');
       it._search = searchTextOf(it);
       ITEMS.push(it);
       BY_ID[it.id] = it;
@@ -92,12 +107,21 @@
     total: ITEMS.length,
     ox: ITEMS.filter(function (i) { return i.type === 'ox'; }).length,
     short: ITEMS.filter(function (i) { return i.type === 'short'; }).length,
-    oral: ITEMS.filter(function (i) { return i.type === 'oral'; }).length
+    oral: ITEMS.filter(function (i) { return i.type === 'oral'; }).length,
+    mc: ITEMS.filter(function (i) { return i.type === 'mc'; }).length,
+    park: ITEMS.filter(function (i) { return i.isPark; }).length,
+    parkOx: ITEMS.filter(function (i) { return i.isPark && i.type === 'ox'; }).length,
+    parkShort: ITEMS.filter(function (i) { return i.isPark && i.type === 'short'; }).length,
+    parkOral: ITEMS.filter(function (i) { return i.isPark && i.type === 'oral'; }).length,
+    written: ITEMS.filter(function (i) { return i.isWritten; }).length,
+    practice: ITEMS.filter(function (i) { return i.isNat; }).length
   };
+  function trackCount(id) { return getPool(id).length; }
   function searchTextOf(it) {
     var t = it.q + ' ' + (it.cat || '') + ' ' + (it.ref || '') + ' ' + it.id;
     if (it.type === 'ox') t += ' ' + (it.exp || '');
     else if (it.type === 'short') t += ' ' + (it.answer || '') + ' ' + ((it.accept || []).join(' ')) + ' ' + (it.exp || '');
+    else if (it.type === 'mc') t += ' ' + (it.subject || '') + ' ' + (it.choices || []).join(' ') + ' ' + (it.exp || '') + ' 필기 4지선다 자체 제작';
     else t += ' ' + String(it.a || '').replace(/<[^>]+>/g, ' ') + ' ' + (it.point || '');
     if (it.isNat) t += ' 자체 핵심 연습 저작권 준수';
     return t.toLowerCase();
@@ -204,9 +228,15 @@
   }
 
   /* ------------------------------------------------------------ 필터/풀 */
+  function inParkTrack(it, trackId) {
+    if (!it || !it.isPark) return false;
+    if (!trackId || trackId === 'all') return true;
+    if (trackId === 'oral') return it.type === 'oral';
+    return it.tr === trackId;
+  }
   function passes(it, f) {
     if (f.type && f.type !== 'all' && it.type !== f.type) return false;
-    if (f.track && f.track !== 'all' && it.tr !== f.track) return false;
+    if (f.track && f.track !== 'all' && !inParkTrack(it, f.track)) return false;
     if (f.mode === 'wrong' && !S.wrong[it.id]) return false;
     if (f.mode === 'fav' && !S.fav[it.id]) return false;
     if (f.kw && it._search.indexOf(f.kw) < 0) return false;
@@ -214,7 +244,17 @@
   }
   function getPool(trackId) {
     if (!trackId || trackId === 'all') return ITEMS.slice();
-    return ITEMS.filter(function (it) { return it.tr === trackId; });
+    if (trackId === 'oral') return ITEMS.filter(function (it) { return it.isPark && it.type === 'oral'; });
+    if (trackId === 'written') return ITEMS.filter(function (it) { return it.isWritten; });
+    if (trackId === 'practice') return ITEMS.filter(function (it) { return it.isNat; });
+    return ITEMS.filter(function (it) { return it.isPark && it.tr === trackId; });
+  }
+  function lockTrackExtra(tr) {
+    if (tr.id === 'oral') return ' · 파크구술 전용';
+    if (tr.id === 'written') return ' · 9과목 4지선다 · 자체 제작';
+    if (tr.id === 'practice') return ' · 자체 핵심 연습 (공식 기출은 📥 공식 기출)';
+    if (tr.id === 'all') return ' · 파크골프 814 + 필기 180 + 구술·실기 연습 43';
+    return ' · 2026 공식규정 반영';
   }
 
   /* ------------------------------------------------------------ 데일리 잠금 큐 */
@@ -233,39 +273,68 @@
   function buildDaily(date, track, goal) {
     var pool = getPool(track);
     var seed = hashStr(date + '|' + track);
-    var byType = { ox: [], short: [], oral: [] };
-    pool.forEach(function (it) { byType[it.type].push(it); });
-    ['ox', 'short', 'oral'].forEach(function (t) { byType[t] = seededShuffle(byType[t], seed ^ hashStr(t)); });
+    var byType = { ox: [], short: [], oral: [], mc: [] };
+    pool.forEach(function (it) { if (byType[it.type]) byType[it.type].push(it); });
+    var types = TYPE_ORDER.filter(function (t) { return byType[t].length > 0; });
+    if (!types.length || goal < 1) return { date: date, track: track, ids: [], pos: 0, done: 0, correct: 0, counted: {} };
+    types.forEach(function (t) { byType[t] = seededShuffle(byType[t], (seed ^ hashStr(t)) >>> 0); });
 
-    // 목표 배분: OX 50%, 단답 30%, 구술·면접 20% (목표가 작으면 구술·면접 최소 1개)
-    var nOx = Math.round(goal * 0.5), nShort = Math.round(goal * 0.3), nOral = goal - nOx - nShort;
-    if (nOral < 1) { nOral = 1; if (nOx > nShort) nOx -= 1; else nShort -= 1; }
-    if (nShort < 1) { nShort = 1; nOx = Math.max(1, goal - nOral - nShort); }
-    if (nOx < 1) { nOx = 1; nShort = Math.max(1, goal - nOx - nOral); }
-    // 합이 goal 이 되도록 미세 조정
-    var sum = nOx + nShort + nOral;
-    if (sum !== goal) nOx = Math.max(1, nOx + (goal - sum));
-
-    function expand(list, n) {
-      var out = [];
-      if (!list.length) return out;
-      for (var i = 0; i < n; i++) out.push(list[i % list.length]);
-      return out;
+    // 목표 배분: 이용 가능한 유형에만 가중치 비례(최소 1문제씩)
+    var quotas = {}, raw = {};
+    if (types.length === 1) {
+      quotas[types[0]] = goal;
+      raw[types[0]] = goal;
+    } else {
+      var wsum = types.reduce(function (s, x) { return s + TYPE_WEIGHT[x]; }, 0);
+      var assigned = 0;
+      types.forEach(function (x) {
+        raw[x] = goal * TYPE_WEIGHT[x] / wsum;
+        quotas[x] = Math.max(1, Math.floor(raw[x]));
+        assigned += quotas[x];
+      });
+      var guard = 0;
+      while (assigned < goal && guard++ < 100) {
+        var best = null;
+        types.forEach(function (x) { if (best === null || (raw[x] - quotas[x]) > (raw[best] - quotas[best])) best = x; });
+        quotas[best] += 1; assigned += 1;
+      }
+      guard = 0;
+      while (assigned > goal && guard++ < 100) {
+        var worst = null;
+        types.forEach(function (x) { if (quotas[x] > 1 && (worst === null || (quotas[x] - raw[x]) > (quotas[worst] - raw[worst]))) worst = x; });
+        if (worst === null) break;
+        quotas[worst] -= 1; assigned -= 1;
+      }
     }
-    var Q = { ox: expand(byType.ox, nOx), short: expand(byType.short, nShort), oral: expand(byType.oral, nOral) };
-    var pattern = ['ox', 'short', 'ox', 'oral', 'ox', 'short', 'ox', 'oral', 'ox', 'short'];
-    var ids = [], pi = 0, lastId = '';
-    while (Q.ox.length || Q.short.length || Q.oral.length) {
-      var want = pattern[pi % pattern.length]; pi++;
-      var pick = want;
-      if (!Q[pick].length) pick = Q.short.length ? 'short' : (Q.ox.length ? 'ox' : (Q.oral.length ? 'oral' : null));
-      if (!pick) break;
-      var cand = Q[pick].shift();
+
+    // 유형 순서를 가중 라운드 로빈(smooth WRR)으로 고르게 섞는다
+    var cur = {}, seq = [], k2;
+    types.forEach(function (t) { cur[t] = 0; });
+    for (k2 = 0; k2 < goal; k2++) {
+      var pick = null;
+      types.forEach(function (t) { cur[t] += quotas[t]; if (pick === null || cur[t] > cur[pick]) pick = t; });
+      cur[pick] -= goal;
+      seq.push(pick);
+    }
+
+    var Q = {};
+    types.forEach(function (t) {
+      Q[t] = [];
+      for (var i = 0; i < quotas[t]; i++) Q[t].push(byType[t][i % byType[t].length]);
+    });
+    var ids = [], lastId = '';
+    seq.forEach(function (t) {
+      if (!Q[t] || !Q[t].length) {
+        var alt = types.filter(function (x) { return Q[x] && Q[x].length; })[0];
+        if (!alt) return;
+        t = alt;
+      }
+      var cand = Q[t].shift();
       // 같은 문제가 바로 연속으로 나오지 않게 한 칸 미루기
-      if (cand.id === lastId && Q[pick].length) { Q[pick].push(cand); cand = Q[pick].shift(); }
+      if (cand.id === lastId && Q[t].length) { Q[t].push(cand); cand = Q[t].shift(); }
       lastId = cand.id;
       ids.push(cand.id);
-    }
+    });
     return { date: date, track: track, ids: ids, pos: 0, done: 0, correct: 0, counted: {} };
   }
   function extendDaily(d, n) {
@@ -321,6 +390,7 @@
       typeBadge: q('.js-type-badge'), catBadge: q('.js-cat-badge'), srcBadge: q('.js-src-badge'), numBadge: q('.js-num-badge'), qText: q('.js-qtext'),
       oxArea: q('.js-ox-area'), oxO: q('.js-ox-o'), oxX: q('.js-ox-x'),
       shortArea: q('.js-short-area'), shortInput: q('.js-short-input'), shortCheck: q('.js-short-check'), shortHint: q('.js-short-hint'),
+      mcArea: q('.js-mc-area'), mcChoices: q('.js-mc-choices'),
       oralArea: q('.js-oral-area'), oralTimer: q('.js-oral-timer'), oralTimerTxt: q('.js-oral-timer-txt'), showOral: q('.js-show-oral'), oralStep: q('.js-oral-step'),
       feedback: q('.js-feedback'), fbHead: q('.js-fb-head'), fbAnswer: q('.js-fb-answer'), fbExp: q('.js-fb-exp'), fbPoint: q('.js-fb-point'), fbRef: q('.js-fb-ref'), fbOfficial: q('.js-fb-official'), fbSpeak: q('.js-fb-speak'),
       selfGrade: q('.js-self-grade'), gradeGood: q('.js-grade-good'), gradeAgain: q('.js-grade-again')
@@ -357,7 +427,10 @@
         if (opts.point) { e.fbPoint.textContent = '🎯 출제 포인트 · ' + opts.point; e.fbPoint.classList.remove('hidden'); }
         if (opts.ref) e.fbRef.textContent = '근거 · ' + opts.ref;
       }
-      if (it && it.isNat) {
+      if (it && it.isWritten) {
+        e.fbOfficial.innerHTML = '체육지도자 필기 핵심 개념 · 자체 제작 4지선다 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer">공식 기출 다운로드 (sqms.kspo.or.kr)</a>';
+        e.fbOfficial.classList.remove('hidden');
+      } else if (it && it.isNat) {
         e.fbOfficial.innerHTML = '자체 핵심 연습 · 저작권 준수 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer">공식 기출 확인 (sqms.kspo.or.kr)</a>';
         e.fbOfficial.classList.remove('hidden');
       }
@@ -393,13 +466,32 @@
       e.typeBadge.className = 'badge js-type-badge type-' + t;
       e.typeBadge.textContent = TYPE_LABEL[t] || t;
       e.catBadge.textContent = item.cat || '';
-      e.srcBadge.classList.toggle('hidden', !item.isNat);
+      var hasBadge = !!(item.isNat || item.isWritten);
+      e.srcBadge.classList.toggle('hidden', !hasBadge);
+      e.srcBadge.textContent = item.isWritten ? '필기 핵심 4지선다 · 자체 제작' : '자체 핵심 연습 · 저작권 준수';
       e.numBadge.textContent = card.opts.numText || '';
       e.qText.textContent = item.q;
 
       e.oxArea.classList.toggle('hidden', t !== 'ox');
       e.shortArea.classList.toggle('hidden', t !== 'short');
+      e.mcArea.classList.toggle('hidden', t !== 'mc');
       e.oralArea.classList.toggle('hidden', t !== 'oral');
+      if (e.mcChoices) {
+        e.mcChoices.innerHTML = '';
+        if (t === 'mc') {
+          (item.choices || []).forEach(function (c, i) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'mcBtn js-mc-btn';
+            b.setAttribute('data-idx', String(i));
+            var num = document.createElement('span'); num.className = 'mcNum'; num.textContent = MC_LETTERS[i] || String(i + 1);
+            var tx = document.createElement('span'); tx.className = 'mcText'; tx.textContent = c;
+            b.appendChild(num); b.appendChild(tx);
+            b.addEventListener('click', function () { card.answerMC(i); });
+            e.mcChoices.appendChild(b);
+          });
+        }
+      }
 
       [e.oxO, e.oxX].forEach(function (b) { b.classList.remove('ok', 'bad', 'dim'); b.disabled = false; });
 
@@ -453,6 +545,28 @@
       (guess ? els.oxX : els.oxO).classList.add('dim');
       var head = correct ? ('⭕ 정답! 정답은 ' + (it.a ? 'O' : 'X') + '예요') : ('❌ 아쉬워요 · 정답은 ' + (it.a ? 'O' : 'X') + '예요');
       card.showFeedback(correct ? 'ok' : 'bad', head, { exp: it.exp, ref: it.ref });
+      finishAnswer(correct);
+    };
+
+    card.answerMC = function (guess) {
+      if (card.answered || card.pendingGrade) return;
+      var it = card.item;
+      if (!it || it.type !== 'mc') return;
+      var correct = (guess === it.ans);
+      var btns = els.mcChoices ? els.mcChoices.querySelectorAll('.mcBtn') : [];
+      Array.prototype.forEach.call(btns, function (b, i) {
+        b.disabled = true;
+        b.classList.remove('ok', 'bad', 'dim');
+        if (i === it.ans) b.classList.add('ok');
+        else if (i === guess) b.classList.add('bad');
+        else b.classList.add('dim');
+      });
+      var letter = MC_LETTERS[it.ans] || String(it.ans + 1);
+      var head = correct ? ('⭕ 정답! 정답은 ' + letter + '번이에요') : ('❌ 아쉬워요 · 정답은 ' + letter + '번이에요');
+      card.showFeedback(correct ? 'ok' : 'bad', head, {
+        answerText: '정답: ' + letter + ' ' + it.choices[it.ans],
+        exp: it.exp, ref: it.ref
+      });
       finishAnswer(correct);
     };
 
@@ -617,8 +731,8 @@
 
     var tr = trackById(S.settings.lockTrack);
     var pool = getPool(tr.id);
-    $('trackPillText').textContent = '분야 · ' + (tr.id === 'all' ? '전체' : tr.name);
-    $('trackInfo').textContent = tr.name + ' · ' + pool.length + '문항' + (NATIONAL_TRACKS.indexOf(tr.id) >= 0 ? ' · 자체 핵심 연습 (공식 기출 링크는 설정)' : '');
+    $('trackPillText').textContent = '분야 · ' + (tr.id === 'all' ? '전체' : tr.short);
+    $('trackInfo').textContent = tr.name + ' · ' + pool.length + '문항' + lockTrackExtra(tr);
 
     var banner = $('doneBanner');
     if (d.done >= goal) {
@@ -853,6 +967,7 @@
     var parts = [it.q];
     if (it.type === 'ox') parts.push('정답은 ' + (it.a ? '오' : '엑스') + '예요.');
     else if (it.type === 'short') parts.push('정답은 ' + (it.answer || '') + '예요.');
+    else if (it.type === 'mc') parts.push('정답은 ' + (MC_LETTERS[it.ans] || '') + ' ' + ((it.choices && it.choices[it.ans]) || '') + '예요.');
     else parts.push('모범 답안.');
     if (it.type === 'oral' && it.a) parts.push(it.a);
     if (it.exp) parts.push(it.exp);
@@ -875,6 +990,7 @@
     updateReviewStats();
     if ($('scrReview').classList.contains('active')) renderBankList();
     if ($('scrReview').classList.contains('active')) renderReviewHeaderBits();
+    if ($('scrWritten').classList.contains('active')) { renderWrittenHeader(); renderWrittenList(); }
   }
 
   /* ------------------------------------------------------------ 화면 2: 복습 · 문제은행 */
@@ -883,7 +999,7 @@
 
   function getFiltered() {
     var f = { type: R.type, track: R.track, mode: R.mode, kw: R.kw };
-    return ITEMS.filter(function (it) { return passes(it, f); });
+    return ITEMS.filter(function (it) { return it.isPark && passes(it, f); });
   }
 
   function statusHtml(it) {
@@ -894,6 +1010,13 @@
     if (S.fav[it.id]) s += '<span class="stFav">★</span>';
     return s.trim();
   }
+  function choicesHtml(it, markAns) {
+    var html = '';
+    (it.choices || []).forEach(function (c, i) {
+      html += '<div class="bChoice' + (markAns && i === it.ans ? ' ok' : '') + '"><b>' + (MC_LETTERS[i] || (i + 1)) + '</b>' + esc(c) + '</div>';
+    });
+    return html;
+  }
   function answerDetailHtml(it) {
     var html = '';
     if (it.type === 'ox') {
@@ -902,11 +1025,17 @@
     } else if (it.type === 'short') {
       html += '<div class="bdAns">정답: ' + esc(it.answer || '') + '</div>';
       html += '<div class="bdExp">' + esc(it.exp || '') + '</div>';
+    } else if (it.type === 'mc') {
+      var letter = MC_LETTERS[it.ans] || String(it.ans + 1);
+      html += '<div class="bdAns">정답: ' + letter + ' ' + esc((it.choices || [])[it.ans] || '') + '</div>';
+      html += '<div class="bChoices">' + choicesHtml(it, true) + '</div>';
+      html += '<div class="bdExp">' + esc(it.exp || '') + '</div>';
     } else {
       html += '<div class="bdAns"><span class="fbLabel">모범 답안 · 핵심 키워드</span>' + fmtHtml(it.a || '') + '</div>';
       html += '<div class="bdExp">🎯 출제 포인트 · ' + esc(it.point || '') + '</div>';
     }
     html += '<div class="bdRef">근거 · ' + esc(it.ref || '') + '</div>';
+    if (it.isWritten) html += '<div class="bdRef">체육지도자 필기 핵심 개념 · 자체 제작 4지선다 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">공식 기출 다운로드 (sqms.kspo.or.kr)</a></div>';
     if (it.isNat) html += '<div class="bdRef">자체 핵심 연습 · 저작권 준수 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">공식 기출 확인 (sqms.kspo.or.kr)</a></div>';
     html += '<div class="bdActions"><button class="miniBtn" type="button" data-act="speak-detail" data-id="' + it.id + '" data-idle="🔊 문제·해설 듣기">🔊 문제·해설 듣기</button></div>';
     return html;
@@ -914,9 +1043,14 @@
 
   function renderReviewHeaderBits() {
     // 개수 배지·통계·연습 버튼 갱신
-    $('cntOx').textContent = ITEM_COUNTS.ox;
-    $('cntShort').textContent = ITEM_COUNTS.short;
-    $('cntOral').textContent = ITEM_COUNTS.oral;
+    $('cntOx').textContent = ITEM_COUNTS.parkOx;
+    $('cntShort').textContent = ITEM_COUNTS.parkShort;
+    $('cntOral').textContent = ITEM_COUNTS.parkOral;
+    $('cntBasic').textContent = getPool('basic').length;
+    $('cntAdv').textContent = getPool('adv').length;
+    $('cntCoach').textContent = getPool('coach').length;
+    $('cntJudge').textContent = getPool('judge').length;
+    $('cntOralTrack').textContent = getPool('oral').length;
     $('cntWrong').textContent = Object.keys(S.wrong).length;
     $('cntFav').textContent = Object.keys(S.fav).length;
 
@@ -936,12 +1070,12 @@
     $('btnStartWrongPractice').textContent = '▶ 오답 노트 다시 풀기 (' + wn + ')';
     $('btnStartFavPractice').textContent = '▶ 즐겨찾기 복습 (' + fn + ')';
     $('taBest').textContent = '최고 ' + (S.bestTA.score || 0) + '점';
-    $('bankCount').textContent = '총 ' + ITEM_COUNTS.total + '문항 · 파크골프 814 + 국가자격 연습 43';
+    $('bankCount').textContent = '파크골프 814문항 · 파크구술 235';
   }
 
   function updateReviewStats() {
-    if (!$('stAcc')) return;
-    renderReviewHeaderBits();
+    if ($('stAcc')) renderReviewHeaderBits();
+    if ($('wrStat')) renderWrittenHeader();
   }
 
   function syncChips() {
@@ -968,8 +1102,8 @@
       html += '<div class="bTop">';
       html += '<span class="badge type-' + it.type + '">' + TYPE_LABEL[it.type] + '</span>';
       html += '<span class="badge cat">' + esc(it.cat || '') + '</span>';
-      if (!it.isNat) html += '<span class="badge cat">' + esc(shortTrackName(it.tr)) + '</span>';
-      if (it.isNat) html += '<span class="badge src">자체 핵심 연습 · 저작권 준수</span>';
+      var parkTrShort = shortTrackName(it.tr);
+      if (parkTrShort !== it.cat) html += '<span class="badge cat">' + esc(parkTrShort) + '</span>';
       html += '<span class="bStatus">' + statusHtml(it) + '</span>';
       html += '</div>';
       html += '<div class="bQ">' + esc(it.q) + '</div>';
@@ -985,10 +1119,10 @@
     $('bankList').innerHTML = html || '<div class="searchInfo" style="text-align:center;padding:22px 0">조건에 맞는 문제가 없어요. 필터나 검색어를 바꿔 보세요.</div>';
 
     var info = '검색 결과 ' + CURRENT_LIST.length + '문항 · 유형: ' + (R.type === 'all' ? '전체' : TYPE_LABEL[R.type]) + ' · 분야: ' + trackById(R.track).name;
+    if (R.track === 'oral') info += ' (파크구술 전용) · 파크골프 814 중 구술·면접';
     if (R.mode === 'wrong') info += ' · 오답 노트만';
     if (R.mode === 'fav') info += ' · 즐겨찾기만';
     if (R.kw) info += ' · 검색어 "' + R.kw + '"';
-    if (NATIONAL_TRACKS.indexOf(R.track) >= 0) info += ' · 자체 연습(저작권 준수)';
     $('searchInfo').textContent = info;
 
     var more = $('btnLoadMore');
@@ -998,6 +1132,104 @@
     } else {
       more.classList.add('hidden');
     }
+  }
+
+  /* ------------------------------------------------------------ 화면 3: 생체 · 노인 · 유소년 필기 (4지선다) */
+  var WR = { subject: 'all', kw: '', limit: 20, expanded: {} };
+  var CURRENT_WR = [];
+
+  function writtenSubjectItems(subject) {
+    if (subject === 'practice') return ITEMS.filter(function (it) { return it.isNat; });
+    return ITEMS.filter(function (it) {
+      if (!it.isWritten) return false;
+      return subject === 'all' || it.subject === subject;
+    });
+  }
+  function getWrittenFiltered() {
+    var arr = writtenSubjectItems(WR.subject);
+    if (WR.kw) arr = arr.filter(function (it) { return it._search.indexOf(WR.kw) >= 0; });
+    return arr;
+  }
+  function writtenSubjectLabel(subject) {
+    if (subject === 'all') return '전체 9과목';
+    if (subject === 'practice') return '국가자격 구술·실기 연습';
+    return subject;
+  }
+  function renderWrittenHeader() {
+    Array.prototype.forEach.call($('subjectChips').querySelectorAll('button'), function (b) {
+      var ds = b.dataset.subject;
+      var n = ds === 'all' ? ITEM_COUNTS.written : ds === 'practice' ? ITEM_COUNTS.practice : ITEMS.filter(function (it) { return it.isWritten && it.subject === ds; }).length;
+      var sp = b.querySelector('.chipN');
+      if (sp) sp.textContent = n;
+      b.classList.toggle('active', ds === WR.subject);
+    });
+    $('wrCount').textContent = '9과목 × 20 = ' + ITEM_COUNTS.written + '문항';
+    var done = 0, c = 0, w = 0;
+    Object.keys(S.hist).forEach(function (id) {
+      var it = BY_ID[id];
+      if (!it || !it.isWritten) return;
+      done += 1; c += S.hist[id].c || 0; w += S.hist[id].w || 0;
+    });
+    $('wrStat').textContent = '학습 완료 ' + done + ' / ' + ITEM_COUNTS.written + ' · 정답률 ' + pct(c, c + w) + '% · 4지선다 자체 제작';
+    var btn = $('btnWrittenQuiz');
+    if (btn) {
+      var curN = getWrittenFiltered().length;
+      btn.textContent = WR.subject === 'practice' ? ('▶ 구술·실기 연습 풀기 (' + curN + '문항)') : ('▶ 4지선다 풀기 (' + curN + '문항)');
+    }
+  }
+  function renderWritten() {
+    renderWrittenHeader();
+    renderWrittenList();
+  }
+  function renderWrittenList() {
+    if (SPEAKING && SPEAK_OWNER && $('writtenList') && $('writtenList').contains(SPEAK_OWNER)) stopSpeak();
+    CURRENT_WR = getWrittenFiltered();
+    var list = CURRENT_WR.slice(0, WR.limit);
+    var html = '';
+    list.forEach(function (it) {
+      var open = !!WR.expanded[it.id];
+      var fav = !!S.fav[it.id];
+      html += '<div class="bCard" data-id="' + it.id + '">';
+      html += '<div class="bTop">';
+      html += '<span class="badge type-' + it.type + '">' + TYPE_LABEL[it.type] + '</span>';
+      html += '<span class="badge cat">' + esc(it.isWritten ? it.subject : (it.cat || '')) + '</span>';
+      if (it.isWritten) html += '<span class="badge cat">' + esc(WR_TRACK_LABEL[it.tr] || '') + '</span>';
+      if (it.isNat) {
+        html += '<span class="badge cat">' + esc(shortTrackName(it.tr)) + '</span>';
+        html += '<span class="badge src">자체 핵심 연습 · 저작권 준수</span>';
+      }
+      html += '<span class="bStatus">' + statusHtml(it) + '</span>';
+      html += '</div>';
+      html += '<div class="bQ">' + esc(it.q) + '</div>';
+      if (it.type === 'mc') html += '<div class="bChoices">' + choicesHtml(it, false) + '</div>';
+      html += '<div class="bActions">';
+      html += '<button class="miniBtn" type="button" data-act="expand" data-id="' + it.id + '">' + (open ? '해설 접기 ▴' : '정답 · 해설 보기 ▾') + '</button>';
+      html += '<button class="miniBtn" type="button" data-act="speak" data-id="' + it.id + '" data-idle="🔊 읽기">🔊 읽기</button>';
+      html += '<button class="miniBtn gold" type="button" data-act="solve" data-id="' + it.id + '">▶ 풀기</button>';
+      html += '<button class="miniBtn' + (fav ? ' gold' : '') + '" type="button" data-act="fav" data-id="' + it.id + '">' + (fav ? '★ 복습함' : '☆ 복습함') + '</button>';
+      html += '</div>';
+      html += '<div class="bDetail' + (open ? '' : ' hidden') + '">' + (open ? answerDetailHtml(it) : '') + '</div>';
+      html += '</div>';
+    });
+    $('writtenList').innerHTML = html || '<div class="searchInfo" style="text-align:center;padding:22px 0">조건에 맞는 문제가 없어요. 과목이나 검색어를 바꿔 보세요.</div>';
+    var info = '검색 결과 ' + CURRENT_WR.length + '문항 · ' + writtenSubjectLabel(WR.subject);
+    if (WR.subject === 'practice') info += ' · 자체 핵심 연습(저작권 준수) · OX·단답·구술';
+    else info += ' · 4지선다 ①~④ · 실제 기출 수준 자체 제작';
+    if (WR.kw) info += ' · 검색어 "' + WR.kw + '"';
+    $('wrInfo').textContent = info;
+    var more = $('btnWrLoadMore');
+    if (CURRENT_WR.length > WR.limit) {
+      more.classList.remove('hidden');
+      more.textContent = '더 보기 (' + Math.min(WR.limit, CURRENT_WR.length) + ' / ' + CURRENT_WR.length + ')';
+    } else {
+      more.classList.add('hidden');
+    }
+  }
+  function startWrittenQuiz() {
+    var ids = getWrittenFiltered().map(function (it) { return it.id; });
+    if (!ids.length) { toast('풀 문제가 없어요. 과목이나 검색어를 바꿔 보세요.'); return; }
+    var title = WR.subject === 'practice' ? '국가자격 구술·실기 연습' : (WR.subject === 'all' ? '생체 필기 4지선다' : WR.subject + ' 4지선다');
+    openPractice(ids, 0, title);
   }
 
   /* ------------------------------------------------------------ 연습 플레이어(모달) */
@@ -1066,8 +1298,8 @@
   var TA = { running: false, pool: [], cur: null, score: 0, combo: 0, maxCombo: 0, correct: 0, total: 0, endAt: 0, tickId: 0, nextTimer: 0, lockUntil: 0 };
 
   function taPool() {
-    var arr = ITEMS.filter(function (it) { return it.type === 'ox' && passes(it, { type: 'ox', track: R.track, kw: R.kw }); });
-    if (!arr.length) arr = ITEMS.filter(function (it) { return it.type === 'ox'; });
+    var arr = ITEMS.filter(function (it) { return it.isPark && it.type === 'ox' && passes(it, { type: 'ox', track: R.track, kw: R.kw }); });
+    if (!arr.length) arr = ITEMS.filter(function (it) { return it.isPark && it.type === 'ox'; });
     return arr;
   }
   function clearTATimers() {
@@ -1384,6 +1616,7 @@
     ensureDaily();
     renderLock();
     renderReview();
+    renderWritten();
     renderSettings();
     closeOverlay('modalPaste');
     closeOverlay('modalCopy');
@@ -1409,7 +1642,7 @@
 
   /* ------------------------------------------------------------ 탭 · 오버레이 */
   function switchTab(name) {
-    var ids = { lock: 'scrLock', review: 'scrReview', settings: 'scrSettings' };
+    var ids = { lock: 'scrLock', review: 'scrReview', written: 'scrWritten', official: 'scrOfficial', settings: 'scrSettings' };
     if (!ids[name]) return;
     stopSpeak();
     Array.prototype.forEach.call(document.querySelectorAll('.screen'), function (s) { s.classList.remove('active'); });
@@ -1418,6 +1651,7 @@
     try { window.scrollTo(0, 0); } catch (e) {}
     if (name === 'lock') renderLock();
     if (name === 'review') renderReview();
+    if (name === 'written') renderWritten();
     if (name === 'settings') renderSettings();
   }
   function openOverlay(id) { var el = $(id); if (el) el.classList.remove('hidden'); }
@@ -1426,7 +1660,7 @@
   function renderTrackSheet() {
     var html = '';
     TRACKS.forEach(function (t) {
-      var n = t.id === 'all' ? ITEMS.length : ITEMS.filter(function (it) { return it.tr === t.id; }).length;
+      var n = getPool(t.id).length;
       var active = S.settings.lockTrack === t.id;
       html += '<button type="button" class="sheetTrackBtn' + (active ? ' active' : '') + '" data-ltrk="' + t.id + '">';
       html += '<span>' + esc(t.name) + '<small>' + esc(t.sub) + '</small></span>';
@@ -1607,14 +1841,63 @@
       openPractice(ids, 0, '즐겨찾기 복습');
     });
     $('btnTimeAttack').addEventListener('click', openTimeAttack);
+    $('btnGoWritten').addEventListener('click', function () { switchTab('written'); });
+    $('btnGoOfficial').addEventListener('click', function () { switchTab('official'); });
+  }
+
+  var wrSearchTimer = 0;
+  function bindWritten() {
+    $('wrSearchInput').addEventListener('input', function () {
+      var v = $('wrSearchInput').value;
+      if (wrSearchTimer) clearTimeout(wrSearchTimer);
+      wrSearchTimer = setTimeout(function () {
+        WR.kw = String(v || '').trim().toLowerCase();
+        WR.limit = 20;
+        renderWritten();
+      }, 160);
+    });
+    $('wrSearchClear').addEventListener('click', function () {
+      $('wrSearchInput').value = '';
+      WR.kw = ''; WR.limit = 20;
+      renderWritten();
+    });
+    $('subjectChips').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-subject]') : null;
+      if (!b) return;
+      WR.subject = b.dataset.subject; WR.limit = 20;
+      renderWritten();
+    });
+    $('btnWrittenQuiz').addEventListener('click', startWrittenQuiz);
+    $('btnWrLoadMore').addEventListener('click', function () { WR.limit += 20; renderWrittenList(); });
+    $('btnGoOfficial').addEventListener('click', function () { switchTab('official'); });
+    $('writtenList').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!b) return;
+      var id = b.dataset.id, act = b.dataset.act, it = BY_ID[id];
+      if (!it) return;
+      if (act === 'expand') {
+        if (WR.expanded[id]) delete WR.expanded[id]; else WR.expanded[id] = true;
+        renderWrittenList();
+      } else if (act === 'speak') {
+        toggleSpeak(questionSpeechText(it), b);
+      } else if (act === 'speak-detail') {
+        toggleSpeak(feedbackSpeechText(it), b);
+      } else if (act === 'fav') {
+        toggleFav(id);
+      } else if (act === 'solve') {
+        var idx = 0;
+        for (var i = 0; i < CURRENT_WR.length; i++) { if (CURRENT_WR[i].id === id) { idx = i; break; } }
+        openPractice(CURRENT_WR.map(function (x) { return x.id; }), idx, writtenSubjectLabel(WR.subject) + ' 연습');
+      }
+    });
   }
 
   function bindPractice() {
     $('btnPracticeNext').addEventListener('click', nextPractice);
-    $('btnPracticeClose').addEventListener('click', function () { closeOverlay('modalPractice'); renderReview(); });
-    $('btnPracticeSummaryClose').addEventListener('click', function () { closeOverlay('modalPractice'); renderReview(); });
+    $('btnPracticeClose').addEventListener('click', function () { closeOverlay('modalPractice'); renderReview(); renderWritten(); });
+    $('btnPracticeSummaryClose').addEventListener('click', function () { closeOverlay('modalPractice'); renderReview(); renderWritten(); });
     $('btnPracticeFav').addEventListener('click', function () { if (practiceCard.item) toggleFav(practiceCard.item.id); });
-    $('modalPractice').addEventListener('click', function (e) { if (e.target === $('modalPractice')) { closeOverlay('modalPractice'); renderReview(); } });
+    $('modalPractice').addEventListener('click', function (e) { if (e.target === $('modalPractice')) { closeOverlay('modalPractice'); renderReview(); renderWritten(); } });
   }
 
   function bindTA() {
@@ -1679,8 +1962,7 @@
         rd.readAsText(f);
       } catch (e) { toast('파일을 읽지 못했어요. "붙여넣기로 복원"을 이용해 주세요.'); }
     });
-    $('btnPasteImport').addEventListener('click', function () { $('pasteArea').value = ''; openOverlay('modalPaste'); });
-    $('btnClosePaste').addEventListener('click', function () { closeOverlay('modalPaste'); });
+    $('btnPasteImport').addEventListener('click', function () { $('pasteArea').value = ''; openOverlay('modalPaste'); });    $('btnClosePaste').addEventListener('click', function () { closeOverlay('modalPaste'); });
     $('modalPaste').addEventListener('click', function (e) { if (e.target === $('modalPaste')) closeOverlay('modalPaste'); });
     $('btnDoPasteImport').addEventListener('click', function () { importBackupText($('pasteArea').value); });
     $('btnCloseCopy').addEventListener('click', function () { closeOverlay('modalCopy'); });
@@ -1692,6 +1974,33 @@
         else { try { ta.focus(); ta.select(); } catch (e) {} toast('텍스트가 선택됐어요. 길게 눌러 복사해 주세요.'); }
       });
     });
+    $('btnOpenOfficialFromSettings').addEventListener('click', function () { switchTab('official'); });
+  }
+
+  /* ------------------------------------------------------------ 백그라운드 · 화면 전환 시 읽어주기 자동 정지 */
+  function initBackdropHooks() {
+    try {
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stopSpeak();
+      });
+    } catch (e) {}
+    try {
+      window.addEventListener('pagehide', function () { stopSpeak(); });
+    } catch (e) {}
+    try {
+      window.addEventListener('beforeunload', function () { stopSpeak(); });
+    } catch (e) {}
+  }
+  function initAppStateBridge() {
+    var AppPlugin = capPlugin('App');
+    if (!AppPlugin || typeof AppPlugin.addListener !== 'function') return false;
+    try {
+      var ret = AppPlugin.addListener('appStateChange', function (state) {
+        if (!state || !state.isActive) stopSpeak();
+      });
+      if (ret && typeof ret.catch === 'function') ret.catch(function () {});
+      return true;
+    } catch (e) { return false; }
   }
 
   /* ------------------------------------------------------------ 초기화 */
@@ -1701,9 +2010,12 @@
     bindTabs();
     bindLock();
     bindReview();
+    bindWritten();
     bindPractice();
     bindTA();
     bindSettings();
+    initBackdropHooks();
+    initAppStateBridge();
     applyTheme();
     applyFont();
     ensureDaily();
@@ -1711,6 +2023,7 @@
     setInterval(tickClock, 1000);
     renderLock();
     renderReview();
+    renderWritten();
     renderSettings();
     initNotifBridge();
 
@@ -1729,10 +2042,14 @@
       getState: function () { return S; },
       todayStr: todayStr,
       tracks: TRACKS,
+      subjects: WRITTEN_SUBJECTS,
       getFiltered: getFiltered,
+      getWrittenFiltered: getWrittenFiltered,
       getTA: function () { return { running: TA.running, cur: TA.cur, score: TA.score, combo: TA.combo, correct: TA.correct, maxCombo: TA.maxCombo }; },
       applyNotifications: applyNotifications,
       initNotifBridge: initNotifBridge,
+      initAppStateBridge: initAppStateBridge,
+      stopSpeak: stopSpeak,
       exportBackup: exportBackup,
       importBackupText: importBackupText,
       buildBackup: buildBackup,

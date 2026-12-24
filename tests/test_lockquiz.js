@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* =====================================================================
-   파크골프 자격증 잠금퀴즈 — jsdom 자동 기능 테스트
+   파크퀴즈 v4 — jsdom 자동 기능 테스트
    실행: /workspace/.tools/nodejs/nodejs/bin/node tests/test_lockquiz.js
    (jsdom 은 /workspace/.tools/jsdomtest/node_modules/jsdom 사용)
    ===================================================================== */
@@ -23,7 +23,7 @@ function eq(a, b, label) { ok(a === b, label + ' (got ' + JSON.stringify(a) + ',
 function includes(hay, needle, label) { ok(String(hay).indexOf(needle) >= 0, label + ' (missing "' + needle + '")'); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function newPage(seed) {
+function newPage(seed, beforeParseExtra) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => {
@@ -46,6 +46,7 @@ function newPage(seed) {
         return origClick.apply(this, arguments);
       };
       if (seed) { try { window.localStorage.setItem(LS_KEY, seed); } catch (e) {} }
+      if (beforeParseExtra) beforeParseExtra(window);
     }
   });
   dom.window.addEventListener('error', ev => errors.push('pageerror: ' + (ev.error && ev.error.stack || ev.message)));
@@ -57,20 +58,25 @@ const S = p => p.window.PGLQ.getState();
 const curDaily = p => { const st = S(p); const k = p.window.PGLQ.todayStr() + '|' + st.settings.lockTrack; if (st.daily[k]) return st.daily[k]; return st.daily[Object.keys(st.daily)[0]]; };
 const click = (p, sel) => { const el = typeof sel === 'string' ? q(p, sel) : sel; if (!el) throw new Error('no element ' + sel); el.click(); return el; };
 const txt = (p, sel) => { const el = q(p, sel); return el ? el.textContent.trim() : ''; };
+const MC_LETTERS = ['①', '②', '③', '④'];
 
+function curLockItem(p) {
+  const d = curDaily(p);
+  return p.window.PGLQ._internals.BY_ID[d.ids[d.pos]];
+}
 function answerLockCorrect(p) {
-  const st = S(p); const d = curDaily(p);
-  const it = p.window.PGLQ._internals.BY_ID[d.ids[d.pos]];
+  const it = curLockItem(p);
   if (it.type === 'ox') click(p, it.a ? '#qCard .js-ox-o' : '#qCard .js-ox-x');
   else if (it.type === 'short') { q(p, '#qCard .js-short-input').value = it.accept[0]; click(p, '#qCard .js-short-check'); click(p, '#qCard .js-grade-good'); }
+  else if (it.type === 'mc') click(p, '#qCard .js-mc-btn[data-idx="' + it.ans + '"]');
   else { click(p, '#qCard .js-show-oral'); click(p, '#qCard .js-grade-good'); }
   return it;
 }
 function answerLockWrong(p) {
-  const st = S(p); const d = curDaily(p);
-  const it = p.window.PGLQ._internals.BY_ID[d.ids[d.pos]];
+  const it = curLockItem(p);
   if (it.type === 'ox') click(p, it.a ? '#qCard .js-ox-x' : '#qCard .js-ox-o');
   else if (it.type === 'short') { q(p, '#qCard .js-short-input').value = 'zzz아닌답'; click(p, '#qCard .js-short-check'); click(p, '#qCard .js-grade-again'); }
+  else if (it.type === 'mc') click(p, '#qCard .js-mc-btn[data-idx="' + ((it.ans + 1) % 4) + '"]');
   else { click(p, '#qCard .js-show-oral'); click(p, '#qCard .js-grade-again'); }
   return it;
 }
@@ -82,17 +88,22 @@ function answerLockWrong(p) {
   ok(!!W.PGLQ, 'PGLQ 앱 API 노출');
   eq(D.documentElement.getAttribute('data-app-ready'), '1', '앱 초기화 완료');
   eq(p.errors.length, 0, '초기 로드 JS 오류 0건 ' + JSON.stringify(p.errors));
+  eq(W.PGLQ.version, '4.0.0', 'APP_VERSION 4.0.0');
 
-  /* ---------- 1. 857문항 전수 무결성 + 출처 정리 + 2026 공식규정 ---------- */
-  console.log('== 1. 문항 데이터 무결성 ==');
+  /* ---------- 1. 1,037문항 전수 무결성 + 출처 정리 + v4 과목 개편 ---------- */
+  console.log('== 1. 문항 데이터 무결성 (v4) ==');
   const I = W.PGLQ._internals;
   const ITEMS = I.ITEMS, BY_ID = I.BY_ID, COUNTS = I.ITEM_COUNTS;
-  eq(ITEMS.length, 857, '전체 문항 857');
-  eq(COUNTS.ox, 312, 'OX 312 (294+18)');
-  eq(COUNTS.short, 300, '단답 300 (285+15)');
-  eq(COUNTS.oral, 245, '구술·면접 245 (235+10)');
-  eq(new Set(ITEMS.map(x => x.id)).size, 857, 'id 857개 고유');
-  let badField = 0, natBad = 0;
+  eq(ITEMS.length, 1037, '전체 문항 1037 = 파크골프 814 + 필기 180 + 구술·실기 연습 43');
+  eq(COUNTS.ox, 312, 'OX 312 (파크 294 + 연습 18)');
+  eq(COUNTS.short, 300, '단답 300 (파크 285 + 연습 15)');
+  eq(COUNTS.oral, 245, '구술·면접 245 (파크 235 + 연습 10)');
+  eq(COUNTS.mc, 180, '4지선다 180 (신규 필기 9과목)');
+  eq(COUNTS.park, 814, '파크골프 814 보존');
+  eq(COUNTS.written, 180, '생체·노인·유소년 필기 180');
+  eq(COUNTS.practice, 43, '국가자격 구술·실기 연습 43');
+  eq(new Set(ITEMS.map(x => x.id)).size, 1037, 'id 1037개 고유');
+  let badField = 0, natBad = 0, mcBad = 0;
   const trCount = {};
   ITEMS.forEach(it => {
     trCount[it.tr] = (trCount[it.tr] || 0) + 1;
@@ -100,21 +111,58 @@ function answerLockWrong(p) {
     if (it.type === 'ox' && (typeof it.a !== 'boolean' || !it.exp)) badField++;
     if (it.type === 'short' && (!it.accept || !it.accept.length || !it.answer || !it.exp)) badField++;
     if (it.type === 'oral' && (!it.a || !it.point)) badField++;
+    if (it.type === 'mc') {
+      if (!Array.isArray(it.choices) || it.choices.length !== 4 || new Set(it.choices).size !== 4) mcBad++;
+      if (!Number.isInteger(it.ans) || it.ans < 0 || it.ans > 3) mcBad++;
+      if (!it.exp || !it.subject || it.cat !== it.subject) mcBad++;
+      if (it.src !== '체육지도자 필기 핵심 개념 · 자체 제작 4지선다') mcBad++;
+      if (!it.isWritten || it.isNat || it.isPark) mcBad++;
+    }
     if (it.isNat) { if (it.src !== '자체 핵심 연습 · 저작권 준수' || !/^https:\/\/sqms\.kspo\.or\.kr/.test(it.official || '')) natBad++; }
   });
-  eq(badField, 0, '857문항 필수 필드 누락 0');
+  eq(badField, 0, '1037문항 필수 필드 누락 0');
+  eq(mcBad, 0, '필기 4지선다 180문항 필드·보기 4개·정답 인덱스·자체 제작 src 정합');
   const natItems = ITEMS.filter(x => x.isNat);
-  eq(natItems.length, 43, '국가자격 자체 연습 43문항');
-  eq(natBad, 0, '국가자격 43문항 배지 + sqms.kspo.or.kr 공식 링크');
-  eq(['p2', 'p1', 'judge', 'life', 'senior', 'youth'].map(k => trCount[k]).join(','), '370,150,294,14,15,14', '트랙 분포 p2 370·p1 150·judge 294·life 14·senior 15·youth 14');
-  // 출처 정리: 금지 키워드(KHS_LAB·KHS·국민건강안전연구소·스포츠안전재단·안전교실·EP.) 잔존 0
-  const SOURCE_KEYS = ['q', 'a', 'exp', 'point', 'ref', 'src', 'source', 'basis'];
+  eq(natItems.length, 43, '국가자격 구술·실기 연습 43문항');
+  eq(natBad, 0, '국가자격 연습 43문항 배지 + sqms.kspo.or.kr 공식 링크');
+  // 파크골프 정직한 트랙 분포: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294
+  const parkItems = ITEMS.filter(x => x.isPark);
+  eq(parkItems.length, 814, '파크골프 814문항');
+  const ptr = {};
+  parkItems.forEach(x => { ptr[x.tr] = (ptr[x.tr] || 0) + 1; });
+  eq([ptr.basic, ptr.adv, ptr.coach, ptr.judge].join(','), '148,150,222,294', '파크골프 트랙: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294');
+  eq(parkItems.filter(x => x.type === 'oral').length, 235, '파크구술 전용 필터 대상 235문항');
+  eq(parkItems.every(x => x.cat === '경기규칙' || x.cat === '지도자' || x.cat === '심판'), true, '파크골프 cat 은 경기규칙·지도자·심판만');
+  ok(!parkItems.some(x => x.tr === 'p1' || x.tr === 'p2'), '억지 라벨 p1/p2 제거');
+  // 생체 필기 9과목 × 20
+  const written = ITEMS.filter(x => x.isWritten);
+  const wsub = {}, wtr = {};
+  written.forEach(x => { wsub[x.subject] = (wsub[x.subject] || 0) + 1; wtr[x.tr] = (wtr[x.tr] || 0) + 1; });
+  const WSUB = ['스포츠교육학', '한국체육사', '운동역학', '운동생리학', '스포츠사회학', '스포츠심리학', '스포츠윤리', '노인체육론', '유아체육론'];
+  eq(Object.keys(wsub).length, 9, '필기 과목 9개');
+  ok(WSUB.every(s => wsub[s] === 20), '9과목 × 20문항 = 180');
+  eq(wtr.life, 140, '공통 7과목 140 (life)');
+  eq(wtr.senior, 20, '노인체육론 20 (senior)');
+  eq(wtr.youth, 20, '유아체육론 20 (youth)');
+  eq(written.filter(x => x.subject === '노인체육론').every(x => x.tr === 'senior'), true, '노인체육론 track=senior');
+  eq(written.filter(x => x.subject === '유아체육론').every(x => x.tr === 'youth'), true, '유아체육론 track=youth');
+  eq(written.every(x => x.q.length > 10 && x.exp.length > 10 && x.ref.length > 0), true, '필기 180문항 질문·해설·근거 모두 충분');
+  const ansDist = [0, 1, 2, 3].map(i => written.filter(x => x.ans === i).length);
+  ok(ansDist.every(n => n >= 30), '정답 위치 균형 ' + JSON.stringify(ansDist));
+  // 트랙 전체 분포
+  const expectTr = { basic: 148, adv: 150, coach: 222, judge: 294, life: 154, senior: 35, youth: 34 };
+  ok(Object.keys(expectTr).every(k => trCount[k] === expectTr[k]), '트랙 분포 basic 148·adv 150·coach 222·judge 294·life 154·senior 35·youth 34 → ' + JSON.stringify(trCount));
+  // 출처 정리: 금지 키워드 잔존 0
+  const SOURCE_KEYS = ['q', 'a', 'exp', 'point', 'ref', 'src', 'source', 'basis', 'subject', 'choices'];
   const BANNED_TERMS = ['khs_lab', 'khs', '국민건강안전연구소', '스포츠안전재단', '안전교실', 'ep.'];
-  const bannedHits = ITEMS.filter(it => SOURCE_KEYS.some(k => typeof it[k] === 'string' && BANNED_TERMS.some(w => it[k].toLowerCase().indexOf(w) >= 0)));
+  const bannedHits = ITEMS.filter(it => SOURCE_KEYS.some(k => {
+    const v = it[k]; const vals = Array.isArray(v) ? v : [v];
+    return vals.some(s => typeof s === 'string' && BANNED_TERMS.some(w => s.toLowerCase().indexOf(w) >= 0));
+  }));
   eq(bannedHits.length, 0, '금지 출처 키워드 잔존 문항 0건' + (bannedHits.length ? ' → ' + bannedHits.slice(0, 3).map(x => x.id).join(',') : ''));
   ok(!BY_ID['nlife-or4'] && !BY_ID['nyouth-or4'], 'KHS_LAB 근거 2문항(nlife-or4·nyouth-or4) 삭제 확인');
   ok(!BY_ID['ox85'] && !BY_ID['sh273'] && !BY_ID['or230'], '출처 정리로 삭제된 기존 문항(ox85·sh273·or230 등) 미포함');
-  ok(!BY_ID['ox219'] && !BY_ID['ox231'] && !BY_ID['ox254'] && !BY_ID['sh205'] && !BY_ID['sh206'] && !BY_ID['sh244'] && !BY_ID['or124'] && !BY_ID['or184'], '2026 팩트체크 삭제 8문항(ox219·ox231·ox254·sh205·sh206·sh244·or124·or184) 미포함');
+  ok(!BY_ID['ox219'] && !BY_ID['ox231'] && !BY_ID['ox254'] && !BY_ID['sh205'] && !BY_ID['sh206'] && !BY_ID['sh244'] && !BY_ID['or124'] && !BY_ID['or184'], '2026 팩트체크 삭제 8문항 미포함');
   eq(BY_ID['ox247'].a, true, 'ox247 정답 O(참)로 교정');
   includes(BY_ID['sh113'].answer, '135', 'sh113 도그레그 135도 이상');
   includes(BY_ID['sh252'].answer, '170', 'sh252 홀컵 깊이 170mm 이상');
@@ -122,11 +170,13 @@ function answerLockWrong(p) {
   ok(BY_ID['ox165'].exp.indexOf('상충') >= 0 && BY_ID['ox204'].exp.indexOf('상충') >= 0, '마크 불응 상충(2벌타 vs 매너위반) 해설 병기');
   ok(BY_ID['ox263'].exp.indexOf('220mm') >= 0 && BY_ID['sh250'].exp.indexOf('220mm') >= 0, '홀컵 외경 210/220mm 상충 해설 병기');
   ok(BY_ID['or57'].a.indexOf('공 교체') < 0 || BY_ID['or57'].a.indexOf('공 교체는') >= 0, 'or57 공 교체 제외 정리');
-  // 원본 JSON과 100% 동일성 확인 (cert_bank_900.json 814 + national_tracks.json 43)
+  // 원본 JSON과 100% 동일성 확인 (cert_bank_900.json 814 + national_tracks.json 43 + written_bank.json 180)
   const cert = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'cert_bank_900.json'), 'utf8'));
   const nat = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'national_tracks.json'), 'utf8'));
+  const wbank = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'written_bank.json'), 'utf8'));
   eq(['ox', 'short', 'oral'].reduce((n, tp) => n + cert[tp].length, 0), 814, 'cert_bank_900.json 814문항 (출처 정리·2026 공식규정 반영 후)');
   eq(['life', 'senior', 'youth'].reduce((n, tr) => n + nat[tr].length, 0), 43, 'national_tracks.json 43문항');
+  eq(wbank.items.length, 180, 'written_bank.json 180문항');
   let certMissing = 0, same = 0, total = 0;
   ['ox', 'short', 'oral'].forEach(tp => cert[tp].forEach(x => {
     total++; const a = BY_ID[x.id];
@@ -135,6 +185,14 @@ function answerLockWrong(p) {
   }));
   eq(certMissing, 0, 'cert_bank 814문항 전부 앱에 반영');
   eq(same, total, 'cert_bank 814문항 내용 100% 동일 (질문·정답·해설·포인트)');
+  let wMissing = 0, wSame = 0;
+  wbank.items.forEach(x => {
+    const a = BY_ID[x.id];
+    if (!a) { wMissing++; return; }
+    if (a.q === x.q && JSON.stringify(a.choices) === JSON.stringify(x.choices) && a.ans === x.ans && a.exp === x.exp && a.subject === x.subject && a.tr === x.tr) wSame++;
+  });
+  eq(wMissing, 0, 'written_bank.json 180문항 전부 앱에 반영');
+  eq(wSame, 180, '필기 180문항 내용 100% 동일 (질문·보기·정답·해설)');
 
   /* ---------- 2. 잠금 화면 초기 상태 ---------- */
   console.log('== 2. 잠금 화면 초기 상태 ==');
@@ -143,20 +201,23 @@ function answerLockWrong(p) {
   eq(txt(p, '#goalProg'), '0 / 10 문제', '오늘 목표 진행률 0 / 10');
   eq(txt(p, '#streakTxt'), '🔥 0일째', '연속 학습일 초기 0일째');
   eq(q(p, '#scrLock').classList.contains('active'), true, '잠금 퀴즈 화면이 기본 활성');
-  const firstItem = BY_ID[curDaily(p).ids[0]];
+  const dStart = curDaily(p);
+  eq(dStart.ids.length, 10, '전체 분야 오늘 큐 10문제 (ox·mc·short·oral 혼합)');
+  const dayTypes = dStart.ids.map(id => BY_ID[id].type);
+  ok(dayTypes.indexOf('ox') >= 0 && dayTypes.indexOf('short') >= 0 && dayTypes.indexOf('oral') >= 0 && dayTypes.indexOf('mc') >= 0, '오늘 큐에 OX·단답·구술·4지선다 모두 포함: ' + dayTypes.join(','));
+  const firstItem = BY_ID[dStart.ids[0]];
   eq(firstItem.type, 'ox', '오늘의 첫 문제는 OX');
   eq(q(p, '#qCard .js-qtext').textContent, firstItem.q, '첫 문제 질문 표시');
   eq(txt(p, '#qCard .js-type-badge'), 'OX', '유형 배지 OX');
   eq(txt(p, '#qCard .js-num-badge'), '1 / 10', '문제 번호 1 / 10');
-  ok(!q(p, '#doneBanner').classList.contains('hidden') === false, '목표 달성 배너는 아직 숨김');
+  ok(q(p, '#doneBanner').classList.contains('hidden'), '목표 달성 배너는 아직 숨김');
   eq(txt(p, '#unlockText'), '답을 고르면 잠금이 풀려요', '잠금 바 잠김 상태 문구');
-  // 답 전에 잠금 해제 시도 → 막힘 + 토스트
   click(p, '#unlockBar');
   includes(txt(p, '#toast'), '답을 먼저', '답 전 잠금 해제 시도 → 안내 토스트');
   eq(curDaily(p).pos, 0, '잠금 상태에선 다음 문제로 안 넘어감');
 
-  /* ---------- 3. OX 풀이(오답) → 피드백·오답노트·스트릭·잠금 해제 ---------- */
-  console.log('== 3. OX 풀이 · 피드백 · 스트릭 ==');
+  /* ---------- 3. OX 풀이(오답) → 4지선다(오답) → 피드백·오답노트·스트릭 ---------- */
+  console.log('== 3. OX 풀이 · 4지선다 풀이 · 피드백 ==');
   const oxItem = answerLockWrong(p);
   includes(txt(p, '#qCard .js-fb-head'), '아쉬워요', 'OX 오답 피드백 표시');
   includes(txt(p, '#qCard .js-fb-head'), oxItem.a ? 'O' : 'X', '정답 O/X 안내');
@@ -167,16 +228,45 @@ function answerLockWrong(p) {
   eq(txt(p, '#streakTxt'), '🔥 1일째', '연속 학습 1일째');
   ok(q(p, '#unlockBar').classList.contains('ready'), '답 후 잠금 바 ready');
   eq(txt(p, '#unlockText'), '밀어서 잠금 해제 · 다음 문제', '잠금 해제 문구');
-  ok(!q(p, '#doneBanner').classList.contains('hidden') === false, '목표 전 배너 숨김');
   click(p, '#unlockBar');
   eq(curDaily(p).pos, 1, '잠금 해제 → 다음 문제(pos 1)');
-  const d0 = curDaily(p);
-  eq(BY_ID[d0.ids[1]].type, 'short', '2번째 문제는 단답형');
+  // pos 1 = 4지선다
+  const mc1 = curLockItem(p);
+  eq(mc1.type, 'mc', '2번째 문제는 4지선다');
+  eq(txt(p, '#qCard .js-type-badge'), '4지선다', '유형 배지 4지선다');
+  ok(!q(p, '#qCard .js-mc-area').classList.contains('hidden'), '4지선다 보기 영역 표시');
+  ok(q(p, '#qCard .js-ox-area').classList.contains('hidden') && q(p, '#qCard .js-short-area').classList.contains('hidden') && q(p, '#qCard .js-oral-area').classList.contains('hidden'), '4지선다일 때 OX·단답·구술 영역 숨김');
+  const mcBtns = qa(p, '#qCard .js-mc-btn');
+  eq(mcBtns.length, 4, '보기 버튼 4개');
+  ok(mcBtns.every((b, i) => b.textContent.indexOf(MC_LETTERS[i]) === 0 && b.textContent.indexOf(mc1.choices[i]) >= 0), '보기 ①~④ 번호·내용 일치');
   eq(txt(p, '#qCard .js-num-badge'), '2 / 10', '문제 번호 2 / 10');
+  eq(txt(p, '#qCard .js-src-badge'), '필기 핵심 4지선다 · 자체 제작', '필기 4지선다 배지');
+  const wrongIdx = (mc1.ans + 1) % 4;
+  click(p, '#qCard .js-mc-btn[data-idx="' + wrongIdx + '"]');
+  ok(q(p, '#qCard .js-mc-btn[data-idx="' + wrongIdx + '"]').classList.contains('bad'), '오답 선택 보기 빨강(bad) 표시');
+  ok(q(p, '#qCard .js-mc-btn[data-idx="' + mc1.ans + '"]').classList.contains('ok'), '정답 보기 초록(ok) 표시');
+  eq(qa(p, '#qCard .js-mc-btn.dim').length, 2, '나머지 보기 2개 흐림');
+  ok(qa(p, '#qCard .js-mc-btn').every(b => b.disabled), '답 후 보기 버튼 비활성');
+  includes(txt(p, '#qCard .js-fb-head'), '아쉬워요', '4지선다 오답 피드백');
+  includes(txt(p, '#qCard .js-fb-head'), '정답은 ' + MC_LETTERS[mc1.ans] + '번', '정답 번호 안내');
+  includes(txt(p, '#qCard .js-fb-answer'), '정답: ' + MC_LETTERS[mc1.ans] + ' ' + mc1.choices[mc1.ans], '정답 보기 문구 표시');
+  eq(txt(p, '#qCard .js-fb-exp'), mc1.exp, '4지선다 해설 표시');
+  eq(txt(p, '#qCard .js-fb-ref'), '근거 · ' + mc1.ref, '4지선다 근거 표시');
+  ok(!q(p, '#qCard .js-fb-official').classList.contains('hidden'), '필기 피드백에 자체 제작·공식 기출 안내');
+  includes(q(p, '#qCard .js-fb-official').textContent, '자체 제작 4지선다', '자체 제작 4지선다 문구');
+  includes(q(p, '#qCard .js-fb-official').textContent, 'sqms.kspo.or.kr', '공식 기출 다운로드 링크');
+  ok(!q(p, '#qCard .js-fb-speak').classList.contains('hidden'), '4지선다 해설 듣기 버튼 표시');
+  eq(S(p).wrong[mc1.id], true, '4지선다 오답 → 오답 노트 저장');
+  eq(S(p).hist[mc1.id].w, 1, '4지선다 오답 기록');
+  eq(txt(p, '#goalProg'), '2 / 10 문제', '진행률 2 / 10');
+  click(p, '#unlockBar');
+  eq(curDaily(p).pos, 2, '다음 문제(pos 2)');
+  eq(curLockItem(p).type, 'short', '3번째 문제는 단답형');
+  eq(txt(p, '#qCard .js-num-badge'), '3 / 10', '문제 번호 3 / 10');
 
   /* ---------- 4. 단답형: 입력 → 정답 확인 → 자가 채점 ---------- */
   console.log('== 4. 단답형 풀이 ==');
-  const shortItem = BY_ID[d0.ids[1]];
+  const shortItem = curLockItem(p);
   ok(!q(p, '#qCard .js-short-area').classList.contains('hidden'), '단답형 입력 영역 표시');
   click(p, '#qCard .js-short-check');
   includes(txt(p, '#toast'), '정답을 입력', '빈 답 제출 시 안내');
@@ -191,21 +281,14 @@ function answerLockWrong(p) {
   click(p, '#qCard .js-grade-good');
   includes(txt(p, '#qCard .js-fb-head'), '알았음 ✓', '단답 자가 채점 결과 표시');
   eq(S(p).hist[shortItem.id].c, 1, '단답 정답 기록');
-  eq(txt(p, '#goalProg'), '2 / 10 문제', '진행률 2 / 10');
+  eq(txt(p, '#goalProg'), '3 / 10 문제', '진행률 3 / 10');
   click(p, '#unlockBar');
-  const d1 = curDaily(p);
-  eq(BY_ID[d1.ids[2]].type, 'ox', '3번째 문제는 OX');
-  // 3번째 OX 정답으로 풀기
-  const ox3 = answerLockCorrect(p);
-  includes(txt(p, '#qCard .js-fb-head'), '정답', 'OX 정답 피드백');
-  eq(S(p).hist[ox3.id].c, 1, 'OX 정답 기록');
-  click(p, '#unlockBar');
-  const d2 = curDaily(p);
-  eq(BY_ID[d2.ids[3]].type, 'oral', '4번째 문제는 구술·면접');
+  eq(curDaily(p).pos, 3, '다음 문제(pos 3)');
+  eq(curLockItem(p).type, 'oral', '4번째 문제는 구술·면접');
 
   /* ---------- 5. 구술·면접: 타이머 → 모범답안 → 합격 감!/다시 연습 ---------- */
   console.log('== 5. 구술·면접 전용 UX ==');
-  const oralItem = BY_ID[d2.ids[3]];
+  const oralItem = curLockItem(p);
   eq(txt(p, '#qCard .js-type-badge'), '구술 · 면접', '유형 배지 "구술 · 면접"');
   ok(!q(p, '#qCard .js-oral-area').classList.contains('hidden'), '구술 영역 표시');
   click(p, '#qCard .js-oral-timer');
@@ -221,7 +304,6 @@ function answerLockWrong(p) {
   eq(txt(p, '#qCard .js-fb-ref'), '근거 · ' + oralItem.ref, '근거 조항 표시');
   eq(txt(p, '#qCard .js-grade-good'), '합격 감!', '구술 채점 라벨 합격 감!');
   eq(txt(p, '#qCard .js-grade-again'), '다시 연습', '구술 채점 라벨 다시 연습');
-  // 모범답안 숨기기 토글
   click(p, '#qCard .js-show-oral');
   ok(q(p, '#qCard .js-feedback').classList.contains('hidden'), '모범 답안 숨기기 토글');
   click(p, '#qCard .js-show-oral');
@@ -230,10 +312,19 @@ function answerLockWrong(p) {
   includes(txt(p, '#qCard .js-fb-head'), '다시 연습', '구술 채점 결과 표시');
   eq(txt(p, '#goalProg'), '4 / 10 문제', '진행률 4 / 10');
   click(p, '#unlockBar');
+  eq(curDaily(p).pos, 4, '다음 문제(pos 4)');
+  eq(curLockItem(p).type, 'ox', '5번째 문제는 OX');
+  const ox5 = answerLockCorrect(p);
+  includes(txt(p, '#qCard .js-fb-head'), '정답', 'OX 정답 피드백');
+  eq(S(p).hist[ox5.id].c, 1, 'OX 정답 기록');
+  eq(txt(p, '#goalProg'), '5 / 10 문제', '진행률 5 / 10');
+  click(p, '#unlockBar');
+  eq(curDaily(p).pos, 5, '다음 문제(pos 5)');
+  eq(curLockItem(p).type, 'mc', '6번째 문제는 4지선다');
 
   /* ---------- 6. 복습함(즐겨찾기) · 읽어주기 ---------- */
   console.log('== 6. 복습함 · 읽어주기 ==');
-  const curItem = BY_ID[curDaily(p).ids[4]];
+  const curItem = curLockItem(p);
   click(p, '#btnFav');
   eq(S(p).fav[curItem.id], true, '☆ 복습함 → 즐겨찾기 저장');
   includes(txt(p, '#btnFav'), '★', '복습함 버튼 활성 표시');
@@ -255,7 +346,7 @@ function answerLockWrong(p) {
   click(p, '#btnSpeak');
   includes(txt(p, '#btnSpeak'), '읽어주기', '다시 누르면 정지 후 버튼 원복');
 
-  // 네이티브 Android TTS(@capacitor-community/text-to-speech) 스텁 — 우선순위 ①
+  // 네이티브 Android TTS 스텁 — 우선순위 ①
   const ttsCalls = []; let ttsStopCalls = 0; let ttsResolve = null;
   W.Capacitor = { Plugins: { TextToSpeech: {
     speak(opts) { ttsCalls.push(opts); return new Promise(function (res) { ttsResolve = res; }); },
@@ -276,19 +367,16 @@ function answerLockWrong(p) {
   click(p, '#btnSpeak');
   eq(ttsStopCalls, 1, '읽기 버튼 다시 누르면 TextToSpeech.stop() 호출');
   includes(txt(p, '#btnSpeak'), '읽어주기', '네이티브 TTS 정지 후 버튼 원복');
-  // 완료(resolve) 시 버튼 상태 원복
   click(p, '#btnSpeak');
   eq(ttsCalls.length, 2, '다시 읽기 → speak 호출 2회');
   ttsResolve(); await sleep(10);
   includes(txt(p, '#btnSpeak'), '읽어주기', '네이티브 TTS 완료 후 버튼 원복');
-  // 정지한 뒤 늦게 끝나는 이전 요청은 무시
   click(p, '#btnSpeak');
   const staleResolve = ttsResolve;
   click(p, '#btnSpeak');
   eq(ttsStopCalls, 2, '두 번째 정지 → stop() 누적 2회');
   staleResolve(); await sleep(10);
   includes(txt(p, '#btnSpeak'), '읽어주기', '정지 후 늦은 완료 콜백이 상태를 바꾸지 않음');
-  // 네이티브 거절(언어 미지원) → Web Speech 폴백
   W.Capacitor.Plugins.TextToSpeech.speak = function () { return Promise.reject(new Error('This language is not supported.')); };
   const prevSpoken = spoken; webSpeakCount = 0;
   click(p, '#btnSpeak'); await sleep(10);
@@ -296,106 +384,118 @@ function answerLockWrong(p) {
   ok(spoken !== prevSpoken && spoken && spoken.text === curItem.q, '폴백도 현재 질문을 읽음');
   includes(txt(p, '#btnSpeak'), '읽기 멈춤', '폴백 읽는 중 버튼 상태');
   click(p, '#btnSpeak');
-  // 네이티브 거절 + Web Speech 없음 → 한국어 음성 설치 안내 토스트
   const savedSynth = W.speechSynthesis, savedUtter = W.SpeechSynthesisUtterance;
   delete W.speechSynthesis; delete W.SpeechSynthesisUtterance;
   click(p, '#btnSpeak'); await sleep(10);
   includes(txt(p, '#toast'), '한국어 읽어주기 음성', '네이티브 거절 + Web Speech 없음 → 안내 토스트');
   W.speechSynthesis = savedSynth; W.SpeechSynthesisUtterance = savedUtter;
   delete W.Capacitor;
-  // 읽어주기 텍스트 정제: OX→오 엑스 · ○/X · HTML/이모지 제거
+  // 읽어주기 텍스트 정제
   eq(I.cleanTtsText('OX 퀴즈'), '오 엑스 퀴즈', 'cleanTtsText OX → 오 엑스');
   eq(I.cleanTtsText('정오형(○/X)은 몇 문항인가?'), '정오형(오 엑스)은 몇 문항인가?', 'cleanTtsText ○/X → 오 엑스');
   eq(I.cleanTtsText('🎯 <b>출제</b> 포인트<br>① 첫째'), '출제 포인트 1번 첫째', 'cleanTtsText HTML·이모지·원문자 정리');
   eq(I.cleanTtsText('경기자 판단 → 동반자 확인'), '경기자 판단, 동반자 확인', 'cleanTtsText 화살표 → 쉼표');
+  const mcFeedbackSpeech = I.feedbackSpeechText(BY_ID['w-ped-01']);
+  includes(mcFeedbackSpeech, '정답은 4번', '4지선다 해설 읽기 정답 번호(④→4번)');
+  includes(mcFeedbackSpeech, BY_ID['w-ped-01'].choices[3], '4지선다 해설 읽기에 정답 보기 포함');
 
-  /* ---------- 7. 복습·문제은행: 필터·검색·통계·오답노트·즐겨찾기 ---------- */
-  console.log('== 7. 복습 · 문제은행 ==');
+  /* ---------- 7. 파크골프 문제은행: 정직한 트랙·파크구술·필터·검색·통계 ---------- */
+  console.log('== 7. 파크골프 문제은행 ==');
   click(p, '.tabBtn[data-tab="review"]');
-  eq(q(p, '#scrReview').classList.contains('active'), true, '복습 탭 전환');
-  includes(txt(p, '#bankCount'), '총 857문항 · 파크골프 814 + 국가자격 연습 43', '문제은행 총 857문항 표기');
-  eq(txt(p, '#cntOx'), '312', '유형 칩 OX 312');
-  eq(txt(p, '#cntShort'), '300', '유형 칩 단답 300');
-  eq(txt(p, '#cntOral'), '245', '유형 칩 구술·면접 245');
+  eq(q(p, '#scrReview').classList.contains('active'), true, '파크골프 문제은행 탭 전환');
+  includes(txt(p, '#bankCount'), '파크골프 814문항 · 파크구술 235', '문제은행 총 814문항·파크구술 235 표기');
+  includes(txt(p, '#scrReview .honestNote'), '별도 PDF로 공개하지 않으므로', '정직한 안내 문구(협회 1·2급 기출 PDF 미공개)');
+  includes(txt(p, '#scrReview .honestNote'), '학습 문제은행', '정직한 안내 문구(공식 규정·지침 학습 문제은행)');
+  eq(txt(p, '#cntOx'), '294', '유형 칩 OX 294 (파크골프)');
+  eq(txt(p, '#cntShort'), '285', '유형 칩 단답 285 (파크골프)');
+  eq(txt(p, '#cntOral'), '235', '유형 칩 구술·면접 235 (파크골프)');
   includes(txt(p, '#typeChips'), '구술 · 면접', '유형 필터 라벨 "구술 · 면접"');
-  eq(txt(p, '#cntWrong'), '2', '오답 노트 2건(OX 오답 + 구술 다시 연습)');
+  eq(txt(p, '#cntWrong'), '3', '오답 노트 3건(OX 오답 + 4지선다 오답 + 구술 다시 연습)');
   eq(txt(p, '#cntFav'), '1', '즐겨찾기 1건');
-  eq(txt(p, '#stAcc'), '50%', '정답률 50% (5문제 중 3? 아니면 계산 확인)');
-  eq(txt(p, '#stNumbers').split(' ')[0], '4문제', '풀이 4문제');
+  eq(txt(p, '#stAcc'), '40%', '정답률 40% (5문제 중 2정답)');
+  eq(txt(p, '#stNumbers').split(' ')[0], '5문제', '풀이 5문제');
   ok(parseFloat(txt(p, '#stDone')) > 0, '완료율 표시 ' + txt(p, '#stDone'));
   eq(qa(p, '#bankList .bCard').length, 20, '첫 페이지 20문항');
-  // 트랙 필터 6종 + 전체
+  // 트랙 필터 6종(전체 + 기초 규칙 + 심화 규칙·판정 + 지도자 + 심판 + 파크구술)
   const trackChips = qa(p, '#trackChips .chip');
-  eq(trackChips.length, 7, '분야 필터 7개(전체 + 6트랙)');
-  ['파크골프 지도사 2급', '파크골프 지도사 1급', '파크골프 심판', '생활스포츠지도사 2급', '노인스포츠지도사', '유소년스포츠지도사'].forEach(name => {
-    ok(trackChips.some(c => c.textContent.trim() === name), '분야 필터 "' + name + '"');
-  });
+  eq(trackChips.length, 6, '트랙 필터 6개(전체·기초 규칙·심화 규칙·판정·지도자·심판·파크구술)');
+  ok(trackChips.some(c => c.dataset.track === 'basic' && c.textContent.indexOf('기초 규칙') >= 0 && c.textContent.indexOf('148') >= 0), '트랙 필터 "기초 규칙 148"');
+  ok(trackChips.some(c => c.dataset.track === 'adv' && c.textContent.indexOf('심화 규칙·판정') >= 0 && c.textContent.indexOf('150') >= 0), '트랙 필터 "심화 규칙·판정 150"');
+  ok(trackChips.some(c => c.dataset.track === 'coach' && c.textContent.indexOf('지도자') >= 0 && c.textContent.indexOf('222') >= 0), '트랙 필터 "지도자 222"');
+  ok(trackChips.some(c => c.dataset.track === 'judge' && c.textContent.indexOf('심판') >= 0 && c.textContent.indexOf('294') >= 0), '트랙 필터 "심판 294"');
+  ok(trackChips.some(c => c.dataset.track === 'oral' && c.textContent.indexOf('파크구술') >= 0 && c.textContent.indexOf('235') >= 0), '전용 탭/필터 "파크구술 235"');
+  ok(!trackChips.some(c => /1급|2급/.test(c.textContent)), '억지 지도사 1급/2급 라벨 제거');
   click(p, '#trackChips [data-track="judge"]');
   includes(txt(p, '#searchInfo'), '294문항', '심판 트랙 294문항');
-  includes(txt(p, '#searchInfo'), '파크골프 심판', '심판 트랙 라벨');
-  click(p, '#trackChips [data-track="p1"]');
-  includes(txt(p, '#searchInfo'), '150문항', '지도사 1급 트랙 150문항');
-  click(p, '#trackChips [data-track="p2"]');
-  includes(txt(p, '#searchInfo'), '370문항', '지도사 2급 트랙 370문항');
-  click(p, '#trackChips [data-track="life"]');
-  includes(txt(p, '#searchInfo'), '14문항', '생활스포츠지도사 2급 트랙 14문항');
-  includes(txt(p, '#searchInfo'), '자체 연습', '국가자격 트랙 자체 연습 안내');
-  includes(q(p, '#bankList').innerHTML, '자체 핵심 연습 · 저작권 준수', '목록 카드에 자체 연습 배지');
-  click(p, '#typeChips [data-type="oral"]');
-  includes(txt(p, '#searchInfo'), '3문항', '생활 트랙 구술·면접 3문항');
-  eq(qa(p, '#bankList .bCard').length, 3, '생활 트랙 구술 카드 3개');
+  includes(txt(p, '#searchInfo'), '심판', '심판 트랙 라벨');
+  click(p, '#trackChips [data-track="adv"]');
+  includes(txt(p, '#searchInfo'), '150문항', '심화 규칙·판정 트랙 150문항');
+  click(p, '#trackChips [data-track="basic"]');
+  includes(txt(p, '#searchInfo'), '148문항', '기초 규칙 트랙 148문항');
+  click(p, '#trackChips [data-track="coach"]');
+  includes(txt(p, '#searchInfo'), '222문항', '지도자 트랙 222문항');
+  click(p, '#trackChips [data-track="oral"]');
+  includes(txt(p, '#searchInfo'), '235문항', '파크구술 전용 필터 235문항');
+  includes(txt(p, '#searchInfo'), '파크구술', '파크구술 필터 라벨');
+  ok(qa(p, '#bankList .bCard').length === 20 && qa(p, '#bankList .bCard').every(c => BY_ID[c.dataset.id].type === 'oral' && BY_ID[c.dataset.id].isPark), '파크구술 필터 카드가 모두 파크골프 구술 문항');
   click(p, '#trackChips [data-track="all"]');
   click(p, '#typeChips [data-type="oral"]');
-  includes(txt(p, '#searchInfo'), '245문항', '전체 구술·면접 245문항');
+  includes(txt(p, '#searchInfo'), '235문항', '전체 구술·면접 235문항');
   click(p, '#typeChips [data-type="all"]');
   // 검색
   q(p, '#searchInput').value = '벌타';
   q(p, '#searchInput').dispatchEvent(new W.Event('input', { bubbles: true }));
   await sleep(260);
   const searchCount = parseInt((txt(p, '#searchInfo').match(/검색 결과 (\d+)문항/) || [])[1], 10);
-  ok(searchCount > 0 && searchCount < 857, '키워드 검색 "벌타" → ' + searchCount + '문항');
+  ok(searchCount > 0 && searchCount < 814, '키워드 검색 "벌타" → ' + searchCount + '문항');
   ok(qa(p, '#bankList .bCard').every(c => /벌타/.test(BY_ID[c.dataset.id]._search)), '검색 결과가 모두 "벌타" 포함');
   click(p, '#btnSearchClear');
-  includes(txt(p, '#searchInfo'), '검색 결과 857문항', '검색 지우기 → 전체 857');
-  // 오답 노트 모드
+  includes(txt(p, '#searchInfo'), '검색 결과 814문항', '검색 지우기 → 전체 814');
+  // 오답 노트 모드 (파크골프 화면에는 파크골프 오답만 표시)
   click(p, '#modeChips [data-mode="wrong"]');
   const wrongCards = qa(p, '#bankList .bCard');
-  eq(wrongCards.length, 2, '오답 노트 2문항만 표시');
+  eq(wrongCards.length, 2, '파크골프 오답 노트 2문항만 표시 (OX·구술)');
   ok(wrongCards.every(c => S(p).wrong[c.dataset.id]), '오답 노트 카드가 틀린 문제만');
-  // 해설 펼치기
   click(p, wrongCards[0].querySelector('button[data-act="expand"]'));
   const detail = q(p, '#bankList .bCard .bDetail');
   ok(detail && !detail.classList.contains('hidden'), '목록 카드 해설 펼치기');
   includes(detail.textContent, '근거 ·', '해설 상세에 근거 표시');
-  // 목록에서 즐겨찾기 토글
   const wid = qa(p, '#bankList .bCard')[0].dataset.id;
   const before = !!S(p).fav[wid];
   click(p, '#bankList .bCard button[data-act="fav"]');
   eq(!!S(p).fav[wid], !before, '목록 ☆ 버튼으로 즐겨찾기 토글');
   click(p, '#modeChips [data-mode="fav"]');
-  eq(qa(p, '#bankList .bCard').length, Object.keys(S(p).fav).length, '즐겨찾기 모드 목록 일치');
+  eq(qa(p, '#bankList .bCard').length, Object.keys(S(p).fav).filter(id => BY_ID[id].isPark).length, '즐겨찾기 모드 목록 일치 (파크골프 기준)');
   click(p, '#modeChips [data-mode="all"]');
 
-  /* ---------- 8. 연습 플레이어: 오답 다시 풀기 · 풀기 버튼 ---------- */
+  /* ---------- 8. 연습 플레이어: 오답 다시 풀기 · 4지선다 흐름 ---------- */
   console.log('== 8. 연습 플레이어 ==');
   click(p, '#modeChips [data-mode="wrong"]');
-  eq(txt(p, '#btnStartWrongPractice'), '▶ 오답 노트 다시 풀기 (2)', '오답 다시 풀기 버튼 개수');
+  eq(txt(p, '#btnStartWrongPractice'), '▶ 오답 노트 다시 풀기 (3)', '오답 다시 풀기 버튼 개수 3');
   click(p, '#btnStartWrongPractice');
   ok(!q(p, '#modalPractice').classList.contains('hidden'), '연습 모달 열림');
   eq(txt(p, '#practiceTitle'), '오답 노트 다시 풀기', '연습 제목');
-  eq(txt(p, '#practiceProg'), '1 / 2', '연습 진행 1 / 2');
+  eq(txt(p, '#practiceProg'), '1 / 3', '연습 진행 1 / 3');
   eq(txt(p, '#practiceCard .js-type-badge'), 'OX', '오답 연습 첫 문제는 OX');
   ok(q(p, '#btnPracticeNext').disabled, '채점 전 다음 문제 비활성');
   click(p, '#practiceCard .js-ox-o');
   ok(!q(p, '#btnPracticeNext').disabled, '답하면 다음 문제 활성');
   click(p, '#btnPracticeNext');
-  eq(txt(p, '#practiceProg'), '2 / 2', '연습 진행 2 / 2');
+  eq(txt(p, '#practiceProg'), '2 / 3', '연습 진행 2 / 3');
   eq(txt(p, '#practiceCard .js-type-badge'), '구술 · 면접', '오답 연습 두 번째는 구술·면접');
   click(p, '#practiceCard .js-show-oral');
   click(p, '#practiceCard .js-grade-good');
   click(p, '#btnPracticeNext');
+  eq(txt(p, '#practiceProg'), '3 / 3', '연습 진행 3 / 3');
+  eq(txt(p, '#practiceCard .js-type-badge'), '4지선다', '오답 연습 세 번째는 4지선다');
+  const prMc = BY_ID[Object.keys(S(p).wrong).find(id => BY_ID[id].type === 'mc')];
+  eq(qa(p, '#practiceCard .js-mc-btn').length, 4, '연습 카드 4지선다 보기 4개');
+  click(p, '#practiceCard .js-mc-btn[data-idx="' + prMc.ans + '"]');
+  ok(q(p, '#practiceCard .js-mc-btn[data-idx="' + prMc.ans + '"]').classList.contains('ok'), '연습 4지선다 정답 초록(ok)');
+  includes(txt(p, '#practiceCard .js-fb-head'), '정답!', '연습 4지선다 정답 피드백');
+  click(p, '#btnPracticeNext');
   ok(!q(p, '#practiceSummary').classList.contains('hidden'), '연습 완료 요약 표시');
-  includes(txt(p, '#practiceSummaryTxt'), '복습 완료!', '연습 완료 문구');
+  includes(txt(p, '#practiceSummaryTxt'), '복습 완료! 3문제 중 2문제 정답', '연습 완료 문구 3문제 중 2문제');
   click(p, '#btnPracticeSummaryClose');
   ok(q(p, '#modalPractice').classList.contains('hidden'), '연습 모달 닫힘');
   click(p, '#modeChips [data-mode="all"]');
@@ -404,8 +504,9 @@ function answerLockWrong(p) {
   ok(!q(p, '#modalPractice').classList.contains('hidden'), '목록 풀기 → 연습 모달');
   includes(txt(p, '#practiceTitle'), '문제은행 연습', '문제은행 연습 제목');
   click(p, '#btnPracticeClose');
-  // 단답형 오답 연습 경로 (입력 불일치 → 헷갈림)
-  const shOnly = ITEMS.filter(x => x.type === 'short' && x.tr === 'life').map(x => x.id);
+  // 단답형 오답 연습 경로
+  const shOnly = ITEMS.filter(x => x.isNat && x.type === 'short' && x.tr === 'life').map(x => x.id);
+  ok(shOnly.length > 0, '국가자격 연습 단답(life) 문항 존재');
   W.PGLQ.openPractice(shOnly, 0, '단답 연습');
   q(p, '#practiceCard .js-short-input').value = '완전 다른 답';
   click(p, '#practiceCard .js-short-check');
@@ -414,17 +515,97 @@ function answerLockWrong(p) {
   eq(S(p).wrong[shOnly[0]], true, '단답 "헷갈림" → 오답 노트 저장');
   click(p, '#btnPracticeClose');
 
+  /* ---------- 8-2. 생체 · 노인 · 유소년 필기: 9과목 4지선다 화면 ---------- */
+  console.log('== 8-2. 생체 필기 9과목 4지선다 ==');
+  click(p, '.tabBtn[data-tab="written"]');
+  eq(q(p, '#scrWritten').classList.contains('active'), true, '생체 필기 탭 전환');
+  eq(txt(p, '#wrCount'), '9과목 × 20 = 180문항', '필기 9과목 × 20 = 180문항 표기');
+  includes(txt(p, '#scrWritten .honestNote'), '4지선다', '필기 탭 정직한 안내(4지선다 자체 제작)');
+  includes(txt(p, '#scrWritten .honestNote'), '공식 기출', '필기 탭 공식 기출 안내');
+  const subjBtns = qa(p, '#subjectChips .chip');
+  eq(subjBtns.length, 11, '과목 칩 11개(전체 + 9과목 + 구술·실기 연습)');
+  WSUB.forEach(s => ok(subjBtns.some(b => b.dataset.subject === s && b.textContent.indexOf(s) >= 0), '과목 칩 "' + s + '"'));
+  eq(subjBtns.find(b => b.dataset.subject === 'all').querySelector('.chipN').textContent, '180', '전체 칩 180');
+  WSUB.forEach(s => eq(subjBtns.find(b => b.dataset.subject === s).querySelector('.chipN').textContent, '20', s + ' 칩 20'));
+  eq(subjBtns.find(b => b.dataset.subject === 'practice').querySelector('.chipN').textContent, '43', '구술·실기 연습 칩 43');
+  includes(subjBtns.find(b => b.dataset.subject === '노인체육론').textContent, '노인 필수', '노인체육론 "노인 필수" 표시');
+  includes(subjBtns.find(b => b.dataset.subject === '유아체육론').textContent, '유소년 필수', '유아체육론 "유소년 필수" 표시');
+  includes(txt(p, '#wrInfo'), '검색 결과 180문항', '전체 필기 180문항');
+  includes(txt(p, '#wrInfo'), '4지선다 ①~④', '4지선다 안내');
+  eq(qa(p, '#writtenList .bCard').length, 20, '필기 목록 첫 페이지 20문항');
+  eq(q(p, '#writtenList .bCard .badge.type-mc').textContent, '4지선다', '목록 카드 유형 배지 4지선다');
+  eq(qa(p, '#writtenList .bCard .bChoices')[0].querySelectorAll('.bChoice').length, 4, '목록 카드 보기 4개');
+  click(p, '#writtenList .bCard button[data-act="expand"]');
+  const wDetail = q(p, '#writtenList .bCard .bDetail');
+  ok(wDetail && !wDetail.classList.contains('hidden'), '필기 카드 정답·해설 펼치기');
+  includes(wDetail.textContent, '정답:', '필기 상세 정답 표시');
+  eq(wDetail.querySelectorAll('.bChoice.ok').length, 1, '필기 상세 정답 보기 1개 초록 표시');
+  includes(wDetail.textContent, '자체 제작 4지선다', '필기 상세 자체 제작 표시');
+  includes(wDetail.textContent, 'sqms.kspo.or.kr', '필기 상세 공식 기출 링크');
+  // 과목별 필터
+  click(p, '#subjectChips [data-subject="스포츠교육학"]');
+  includes(txt(p, '#wrInfo'), '20문항', '스포츠교육학 20문항');
+  includes(txt(p, '#wrInfo'), '스포츠교육학', '스포츠교육학 라벨');
+  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-ped-') === 0), '스포츠교육학 카드 20개');
+  click(p, '#subjectChips [data-subject="노인체육론"]');
+  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-old-') === 0), '노인체육론 카드 20개');
+  includes(q(p, '#writtenList').textContent, '노인 필수', '노인체육론 카드 배지');
+  click(p, '#subjectChips [data-subject="유아체육론"]');
+  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-kid-') === 0), '유아체육론 카드 20개');
+  includes(q(p, '#writtenList').textContent, '유소년 필수', '유아체육론 카드 배지');
+  // 구술·실기 연습 43문항 분리
+  click(p, '#subjectChips [data-subject="practice"]');
+  includes(txt(p, '#wrInfo'), '43문항', '구술·실기 연습 43문항');
+  includes(txt(p, '#wrInfo'), '국가자격 구술·실기 연습', '구술·실기 연습 라벨');
+  includes(txt(p, '#wrInfo'), '자체 핵심 연습', '구술·실기 연습 자체 연습 안내');
+  ok(qa(p, '#writtenList .bCard').length === 20, '구술·실기 연습 첫 페이지 20문항');
+  includes(q(p, '#writtenList').textContent, '자체 핵심 연습 · 저작권 준수', '구술·실기 연습 카드 배지');
+  eq(txt(p, '#btnWrittenQuiz'), '▶ 구술·실기 연습 풀기 (43문항)', '구술·실기 연습 풀기 버튼');
+  click(p, '#subjectChips [data-subject="all"]');
+  eq(txt(p, '#btnWrittenQuiz'), '▶ 4지선다 풀기 (180문항)', '전체 4지선다 풀기 버튼');
+  const wrDoneBefore = Object.keys(S(p).hist).filter(id => BY_ID[id].isWritten).length;
+  ok(wrDoneBefore >= 1, '앞선 연습에서 필기 문항 학습 기록 존재 (' + wrDoneBefore + ')');
+  includes(txt(p, '#wrStat'), '학습 완료 ' + wrDoneBefore + ' / 180', '필기 학습 완료 카운트 일치');
+  // 4지선다 풀기 → 정오답 색 + 해설 + 다음 문제 흐름
+  click(p, '#btnWrittenQuiz');
+  ok(!q(p, '#modalPractice').classList.contains('hidden'), '4지선다 풀기 → 연습 모달');
+  eq(txt(p, '#practiceTitle'), '생체 필기 4지선다', '4지선다 연습 제목');
+  eq(txt(p, '#practiceProg'), '1 / 180', '4지선다 연습 진행 1 / 180');
+  eq(txt(p, '#practiceCard .js-type-badge'), '4지선다', '연습 카드 유형 4지선다');
+  const prW1 = BY_ID['w-ped-01'];
+  eq(q(p, '#practiceCard .js-qtext').textContent, prW1.q, '첫 필기 문항 질문 일치');
+  eq(qa(p, '#practiceCard .js-mc-btn').length, 4, '연습 카드 보기 버튼 4개');
+  click(p, '#practiceCard .js-mc-btn[data-idx="' + ((prW1.ans + 1) % 4) + '"]');
+  ok(q(p, '#practiceCard .js-mc-btn[data-idx="' + ((prW1.ans + 1) % 4) + '"]').classList.contains('bad'), '4지선다 오답 선택 빨강(bad)');
+  ok(q(p, '#practiceCard .js-mc-btn[data-idx="' + prW1.ans + '"]').classList.contains('ok'), '4지선다 정답 보기 초록(ok)');
+  includes(txt(p, '#practiceCard .js-fb-head'), '아쉬워요', '연습 4지선다 오답 피드백');
+  includes(txt(p, '#practiceCard .js-fb-exp'), prW1.exp.slice(0, 15), '연습 4지선다 해설 표시');
+  includes(txt(p, '#practiceCard .js-fb-official'), 'sqms.kspo.or.kr', '연습 4지선다 공식 기출 링크');
+  ok(!q(p, '#btnPracticeNext').disabled, '4지선다 답하면 다음 문제 활성');
+  click(p, '#btnPracticeNext');
+  eq(txt(p, '#practiceProg'), '2 / 180', '4지선다 다음 문제 2 / 180');
+  const prW2 = BY_ID['w-ped-02'];
+  eq(q(p, '#practiceCard .js-qtext').textContent, prW2.q, '두 번째 필기 문항 질문 일치');
+  click(p, '#practiceCard .js-mc-btn[data-idx="' + prW2.ans + '"]');
+  ok(q(p, '#practiceCard .js-mc-btn[data-idx="' + prW2.ans + '"]').classList.contains('ok'), '4지선다 정답 선택 초록(ok)');
+  includes(txt(p, '#practiceCard .js-fb-head'), '정답!', '4지선다 정답 피드백');
+  eq(S(p).hist[prW2.id].c, 1, '4지선다 정답 기록');
+  click(p, '#btnPracticeClose');
+  includes(txt(p, '#wrStat'), '학습 완료 ' + (wrDoneBefore + 2) + ' / 180', '필기 학습 완료 2문항 증가 반영');
+  // 필기 목록의 읽기·펼치기
+  ok(!!q(p, '#writtenList .bCard button[data-act="speak"]'), '필기 카드 읽기 버튼 존재');
+
   /* ---------- 9. 60초 OX 타임어택 ---------- */
   console.log('== 9. 60초 OX 타임어택 ==');
+  click(p, '.tabBtn[data-tab="review"]');
   click(p, '#btnTimeAttack');
   ok(!q(p, '#modalTA').classList.contains('hidden'), '타임어택 모달 열림');
   ok(!q(p, '#taStartPanel').classList.contains('hidden'), '타임어택 시작 패널 표시');
-  includes(txt(p, '#taPoolInfo'), 'OX 312문항', '출제 범위 OX 312문항');
+  includes(txt(p, '#taPoolInfo'), 'OX 294문항', '출제 범위 OX 294문항 (파크골프)');
   click(p, '#btnTAStart');
   ok(!q(p, '#taGame').classList.contains('hidden'), '타임어택 게임 화면 표시');
   ok(parseInt(txt(p, '#taTime'), 10) > 50, '타이머 60초 시작 (' + txt(p, '#taTime') + ')');
   await sleep(120);
-  // 정답 1
   let cur = W.PGLQ.getTA().cur;
   click(p, cur.a ? '#taO' : '#taX');
   eq(W.PGLQ.getTA().score, 10, '첫 정답 +10점');
@@ -432,7 +613,6 @@ function answerLockWrong(p) {
   eq(txt(p, '#taCombo'), '1', '콤보 1');
   includes(txt(p, '#taFeedback'), '정답', '정답 피드백');
   await sleep(360);
-  // 정답 2 → 콤보 보너스 +2
   cur = W.PGLQ.getTA().cur;
   ok(cur && cur.type === 'ox', '타임어택 문제는 OX');
   ok(cur.q === txt(p, '#taQ'), '타임어택 질문 표시 일치');
@@ -440,7 +620,6 @@ function answerLockWrong(p) {
   eq(W.PGLQ.getTA().score, 22, '연속 정답 콤보 보너스 (+12)');
   eq(txt(p, '#taCombo'), '2', '콤보 2');
   await sleep(360);
-  // 오답 → 콤보 0
   cur = W.PGLQ.getTA().cur;
   const scoreBefore = W.PGLQ.getTA().score;
   click(p, cur.a ? '#taX' : '#taO');
@@ -459,8 +638,8 @@ function answerLockWrong(p) {
   click(p, '#btnTAFinish');
   ok(q(p, '#modalTA').classList.contains('hidden'), '타임어택 모달 닫힘');
 
-  /* ---------- 10. 알림 · 설정: 목표·알림시간·테마·글씨 ---------- */
-  console.log('== 10. 알림 · 설정 ==');
+  /* ---------- 10. 알림 · 설정 + 공식 기출 탭 ---------- */
+  console.log('== 10. 알림 · 설정 · 공식 기출 ==');
   click(p, '.tabBtn[data-tab="settings"]');
   eq(q(p, '#scrSettings').classList.contains('active'), true, '설정 탭 전환');
   eq(qa(p, '#goalSeg button').map(b => b.textContent.trim()).join(','), '5문제,10문제,20문제,30문제', '하루 목표 선택지 5/10/20/30');
@@ -473,7 +652,6 @@ function answerLockWrong(p) {
   click(p, '#goalSeg button[data-goal="10"]');
   eq(S(p).settings.goal, 10, '목표 10문제로 되돌림');
   eq(txt(p, '#settingsTrackName'), '전체 분야', '설정에 현재 잠금 분야 표시');
-  // 알림 시간 웹 폴백
   click(p, '#timeToggle1');
   eq(S(p).settings.times[0].on, true, '1번째 알림 시간 ON');
   ok(q(p, '#timeToggle1').classList.contains('on'), '토글 UI ON');
@@ -484,10 +662,8 @@ function answerLockWrong(p) {
   click(p, '#btnApplyNotif');
   includes(txt(p, '#notifStatus'), '웹에서는', '웹 알림 예약 → 안내 문구');
   includes(txt(p, '#notifStatus'), '07:30', '예약할 시간 표시');
-  // 알림 2번째 켜기 (12:30)
   click(p, '#timeToggle2');
   eq(S(p).settings.times[1].on, true, '2번째 알림 시간 ON (기본 12:30)');
-  // 네이티브 플러그인 스텁
   const cap = { perm: 'granted', channel: null, scheduled: null, cancelled: null, listeners: {} };
   W.Capacitor = { Plugins: { LocalNotifications: {
     checkPermissions: async () => ({ display: cap.perm }),
@@ -514,25 +690,21 @@ function answerLockWrong(p) {
   ok(cap.channel && cap.channel.id === 'lockquiz_daily' && cap.channel.importance === 4, '알림 채널 생성(중요도 4)');
   ok(cap.cancelled && cap.cancelled.notifications.length === 3, '기존 예약 3건 취소 후 재예약');
   includes(txt(p, '#notifStatus'), '매일 07:30, 12:30', '알림 상태 문구');
-  // 탭하면 잠금 화면으로
   click(p, '.tabBtn[data-tab="settings"]');
   cap.listeners.localNotificationActionPerformed({ notification: { extra: { tab: 'lock' } } });
   eq(q(p, '#scrLock').classList.contains('active'), true, '알림 탭 → 잠금 화면 바로 열림');
   click(p, '.tabBtn[data-tab="settings"]');
-  // 권한 거부
   cap.perm = 'denied'; cap.scheduled = null;
   const denied = await W.PGLQ.applyNotifications(false);
   eq(denied, false, '알림 권한 거부 시 예약 안 함');
   includes(txt(p, '#notifStatus'), '권한', '권한 안내 표시');
   cap.perm = 'granted';
-  // 테마
   click(p, '#btnThemeLight');
   eq(D.documentElement.dataset.theme, 'light', '라이트(에메랄드·크림) 테마');
   eq(S(p).settings.theme, 'light', '라이트 테마 저장');
   click(p, '#btnThemeDark');
   eq(D.documentElement.dataset.theme, 'dark', '야간 다크(OLED) 테마');
   eq(S(p).settings.theme, 'dark', '다크 테마 저장');
-  // 글자 크기 3단계
   click(p, '#fontSeg button[data-font="large"]');
   eq(D.documentElement.dataset.font, 'large', '글자 크기 크게');
   click(p, '#fontSeg button[data-font="xlarge"]');
@@ -540,15 +712,26 @@ function answerLockWrong(p) {
   eq(S(p).settings.font, 'xlarge', '글자 크기 저장');
   click(p, '#fontSeg button[data-font="normal"]');
   eq(D.documentElement.dataset.font, 'normal', '글자 크기 보통');
-  // 공식 기출 링크 카드
-  const links = qa(p, '#scrSettings a[href^="https://"]');
-  ok(links.length >= 3 && links.every(a => /sqms\.kspo\.or\.kr/.test(a.href) && a.target === '_blank' && /noopener/.test(a.rel)), '국가자격 공식 링크 카드 3개(sqms.kspo.or.kr, 새 창, noopener)');
+  // 공식 기출 탭 (설정 버튼으로 이동)
+  click(p, '#btnOpenOfficialFromSettings');
+  eq(q(p, '#scrOfficial').classList.contains('active'), true, '설정 → 📥 공식 기출 탭 이동');
+  const offLinks = qa(p, '#scrOfficial a[href^="https://"]');
+  eq(offLinks.length, 6, '공식 기출 링크 6개(국민체육진흥공단 4 + 대한파크골프협회 2)');
+  ok(offLinks.every(a => a.target === '_blank' && /noopener/.test(a.rel) && /noreferrer/.test(a.rel)), '공식 링크 모두 새 창 + noopener noreferrer');
+  const offHrefs = offLinks.map(a => a.getAttribute('href'));
+  ok(offHrefs.indexOf('https://sqms.kspo.or.kr/exam/wrQnaList.kspo') >= 0, 'KSPO 필기시험 문제·정답 게시판 링크');
+  ok(offHrefs.filter(h => /sqms\.kspo\.or\.kr/.test(h)).length === 4, 'KSPO 공식 링크 4개');
+  ok(offHrefs.indexOf('https://www.kpga7330.com/park-golf/certification') >= 0, '대한파크골프협회 자격증 안내 링크');
+  ok(offHrefs.indexOf('https://www.kpga7330.com/') >= 0, '대한파크골프협회 공식 홈페이지 링크');
+  includes(txt(p, '#scrOfficial'), '필기시험 문제·정답 게시판', '공식 기출 카드 제목');
+  includes(txt(p, '#scrOfficial'), '2026년도', '2026년도 문제지·최종정답 안내');
+  includes(txt(p, '#scrOfficial'), 'PDF로 공개되지 않습니다', '협회 기출 PDF 미공개 정직 안내');
+  includes(txt(p, '#scrOfficial'), 'ISBN 9788993245486', '협회 단행본 문제집 안내');
   ok(qa(p, '#scrSettings a[href^="mailto:"]').some(a => a.getAttribute('href') === 'mailto:khslab@naver.com'), '문의 메일 khslab@naver.com');
-  includes(txt(p, '#scrSettings'), '자체 핵심 연습', '공식 링크 카드에 자체 연습·저작권 준수 안내');
+  click(p, '.tabBtn[data-tab="settings"]');
 
-  /* ---------- 11. JSON 백업 · 복원 (3단 내보내기 + 2경로 가져오기) ---------- */
+  /* ---------- 11. JSON 백업 · 복원 ---------- */
   console.log('== 11. JSON 백업 · 복원 ==');
-  // 3단계: 복사창 폴백 (jsdom: Blob URL 미지원)
   try { W.URL.createObjectURL = undefined; } catch (e) {}
   const mode1 = await W.PGLQ.exportBackup();
   eq(mode1, 'copy', '내보내기 3단계 폴백 → 복사창');
@@ -556,16 +739,15 @@ function answerLockWrong(p) {
   const backupJson = q(p, '#copyOut').value;
   let parsed = null; try { parsed = JSON.parse(backupJson); } catch (e) {}
   ok(parsed && parsed.app === 'parkgolf-lockquiz' && parsed.state && parsed.state.hist, '복사창 JSON = 앱 백업 형식');
+  ok(parsed && parsed.appVersion === '4.0.0', '백업 appVersion 4.0.0');
   ok(Object.keys(parsed.state.hist).length >= 5, '백업에 학습 기록 포함 (' + Object.keys(parsed.state.hist).length + ')');
   click(p, '#btnCloseCopy');
-  // 2단계: <a download>
   W.URL.createObjectURL = () => 'blob:lockquiz';
   W.URL.revokeObjectURL = () => {};
   const mode2 = await W.PGLQ.exportBackup();
   eq(mode2, 'download', '내보내기 2단계 → <a download>');
   eq(W.__anchorClicks.length, 1, '<a download> 클릭 1회');
   ok(/^parkgolf-lockquiz-backup-\d{8}\.json$/.test(W.__anchorClicks[0].download), '<a download> 파일명 ' + W.__anchorClicks[0].download);
-  // 1단계: Filesystem + Share
   const capFS = {};
   W.Capacitor.Plugins.Filesystem = { writeFile: async o => { capFS.write = o; return { uri: 'file:///cache/' + o.path }; } };
   W.Capacitor.Plugins.Share = { share: async o => { capFS.share = o; return {}; } };
@@ -575,7 +757,6 @@ function answerLockWrong(p) {
   eq(capFS.write.encoding, 'utf8', 'Filesystem utf8 인코딩');
   includes(capFS.share.url, 'file:///cache/parkgolf-lockquiz-backup', 'Share 로 파일 URI 공유');
   includes(txt(p, '#backupStatus'), '앱 파일로 내보냈어요', '백업 상태 문구');
-  // 복원: 붙여넣기 모달
   click(p, '#btnPasteImport');
   ok(!q(p, '#modalPaste').classList.contains('hidden'), '붙여넣기 모달 열림');
   q(p, '#pasteArea').value = backupJson;
@@ -584,11 +765,9 @@ function answerLockWrong(p) {
   includes(txt(p, '#toast'), '복원했어요', '복원 완료 토스트');
   eq(S(p).bestTA.score, 22, '복원 후 타임어택 기록 유지');
   eq(S(p).settings.times[0].time, '07:30', '복원 후 알림 설정 유지');
-  // 잘못된 입력 거부
   eq(W.PGLQ.importBackupText('not json'), false, '잘못된 JSON 복원 거부');
   eq(W.PGLQ.importBackupText(JSON.stringify({ app: 'other-app', state: { hist: {} } })), false, '다른 앱 백업 거부');
   includes(txt(p, '#toast'), '백업 파일이 아니', '다른 앱 백업 안내');
-  // 복원으로 초기화 후 기록 사라짐 확인 → 다시 백업 복원
   const emptyBackup = { app: 'parkgolf-lockquiz', state: { settings: { goal: 5, theme: 'light', font: 'large', lockTrack: 'all', times: [] }, hist: {}, wrong: {}, fav: {}, streak: { last: '', count: 0, best: 0 }, daily: {}, bestTA: { score: 0, combo: 0, correct: 0, date: '' } } };
   eq(W.PGLQ.importBackupText(JSON.stringify(emptyBackup)), true, '빈 기록 백업 복원 성공');
   eq(Object.keys(S(p).hist).length, 0, '빈 기록 복원 → hist 비움');
@@ -604,65 +783,77 @@ function answerLockWrong(p) {
   click(p, '.tabBtn[data-tab="lock"]');
   click(p, '#btnTrackSheet');
   ok(!q(p, '#sheetTrack').classList.contains('hidden'), '분야 선택 시트 열림');
-  eq(qa(p, '#sheetTrackList .sheetTrackBtn').length, 7, '분야 시트 7개(전체+6트랙)');
-  includes(q(p, '#sheetTrackList').textContent, '370문항', '지도사 2급 370문항 표시');
-  includes(q(p, '#sheetTrackList').textContent, '파크골프 지도사 1급', '지도사 1급 항목');
-  includes(q(p, '#sheetTrackList').textContent, '노인스포츠지도사', '노인스포츠지도사 항목');
-  click(p, '#sheetTrackList [data-ltrk="life"]');
+  eq(qa(p, '#sheetTrackList .sheetTrackBtn').length, 8, '분야 시트 8개(전체·기초·심화·지도자·심판·파크구술·생체 필기·구술·실기 연습)');
+  const sheetTxt = q(p, '#sheetTrackList').textContent;
+  includes(sheetTxt, '1037문항', '전체 1037문항 표시');
+  includes(sheetTxt, '파크구술', '파크구술 항목');
+  includes(sheetTxt, '생체·노인·유소년 필기', '생체 필기 항목');
+  includes(sheetTxt, '기초 규칙', '기초 규칙 항목');
+  includes(sheetTxt, '심화 규칙·판정', '심화 규칙·판정 항목');
+  ok(!/지도사 1급|지도사 2급/.test(sheetTxt), '분야 시트에 억지 지도사 1·2급 라벨 없음');
+  click(p, '#sheetTrackList [data-ltrk="practice"]');
   ok(q(p, '#sheetTrack').classList.contains('hidden'), '분야 선택 후 시트 닫힘');
-  eq(S(p).settings.lockTrack, 'life', '잠금 분야 life 저장');
-  const dLife = S(p).daily[W.PGLQ.todayStr() + '|life'];
-  ok(dLife && dLife.ids.length === 10, '생활 트랙 오늘 큐 10문제 생성');
-  ok(dLife.ids.every(id => BY_ID[id].tr === 'life'), '생활 트랙 큐는 생활 문항만');
-  eq(BY_ID[dLife.ids[0]].type, 'ox', '생활 트랙 첫 문제 OX');
-  includes(txt(p, '#trackPillText'), '생활스포츠지도사 2급', '상단 분야 칩 표시');
-  includes(txt(p, '#trackInfo'), '생활스포츠지도사 2급 · 14문항', '분야 정보 표시');
+  eq(S(p).settings.lockTrack, 'practice', '잠금 분야 practice(구술·실기 연습) 저장');
+  const dPractice = S(p).daily[W.PGLQ.todayStr() + '|practice'];
+  ok(dPractice && dPractice.ids.length === 10, '구술·실기 연습 트랙 오늘 큐 10문제 생성');
+  ok(dPractice.ids.every(id => BY_ID[id].isNat), '구술·실기 연습 큐는 자체 연습 43문항만');
+  eq(BY_ID[dPractice.ids[0]].type, 'ox', '구술·실기 연습 첫 문제 OX');
+  includes(txt(p, '#trackPillText'), '구술·실기 연습', '상단 분야 칩 표시');
+  includes(txt(p, '#trackInfo'), '국가자격 구술·실기 연습 · 43문항', '분야 정보 표시');
   includes(txt(p, '#trackInfo'), '자체 핵심 연습', '국가자격 자체 연습 안내');
   ok(!q(p, '#qCard .js-src-badge').classList.contains('hidden'), '국가자격 문제 "자체 핵심 연습 · 저작권 준수" 배지 표시');
-  eq(txt(p, '#qCard .js-num-badge'), '1 / 10', '생활 트랙 진행 1 / 10');
+  eq(txt(p, '#qCard .js-num-badge'), '1 / 10', '구술·실기 연습 트랙 진행 1 / 10');
   eq(txt(p, '#goalProg'), '0 / 10 문제', '새 분야는 오늘 진행 0부터');
-  eq(txt(p, '#qCard .js-fb-official').length, 0, '피드백 숨김 상태');
-  // 생활 트랙 문제 풀기 → 공식 링크 배지
-  const lifeQ = answerLockCorrect(p);
+  const practiceQ = answerLockCorrect(p);
   ok(!q(p, '#qCard .js-fb-official').classList.contains('hidden'), '피드백에 자체 연습·공식 링크 안내');
   includes(q(p, '#qCard .js-fb-official').textContent, 'sqms.kspo.or.kr', '피드백 공식 기출 링크');
   eq(txt(p, '#qCard .js-fb-ref').indexOf('근거 · '), 0, '근거 표시');
   // 연속 학습일: 어제까지 3일 → 오늘 풀면 4일째
   const yStr = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
-  S(p).streak = { last: yStr, count: 3, best: 3 }; curDaily(p).counted = {};
-  // 새 문제로 넘어가 정답 기록
   click(p, '#unlockBar');
-  S(p).streak = { last: yStr, count: 3, best: 3 }; // 방금 답한 오늘 기록을 '어제'로 되돌려 시뮬레이션
+  S(p).streak = { last: yStr, count: 3, best: 3 };
   const beforeStreak = S(p).streak.count;
-  const li = answerLockCorrect(p);
+  answerLockCorrect(p);
   eq(S(p).streak.count, beforeStreak + 1, '어제까지 연속 3일 + 오늘 학습 → 4일째');
   eq(S(p).streak.last, W.PGLQ.todayStr(), '스트릭 마지막 날짜 오늘');
   eq(S(p).streak.best, 4, '최고 스트릭 4일');
   includes(txt(p, '#streakTxt'), '🔥 4일째', '스트릭 표시 4일째');
-  // 목표(10) 달성까지: 생활 트랙은 14문항 풀에서 반복되므로 10문제 채우기
   let guard = 0;
   while (curDaily(p).done < 10 && guard++ < 20) {
     if (!q(p, '#unlockBar').classList.contains('ready')) answerLockCorrect(p);
     click(p, '#unlockBar');
   }
-  const dLife2 = S(p).daily[W.PGLQ.todayStr() + '|life'];
-  eq(dLife2.done, 10, '생활 트랙 오늘 목표 10문제 달성');
+  const dPractice2 = S(p).daily[W.PGLQ.todayStr() + '|practice'];
+  eq(dPractice2.done, 10, '구술·실기 연습 트랙 오늘 목표 10문제 달성');
   ok(!q(p, '#doneBanner').classList.contains('hidden'), '목표 달성 배너 표시');
   includes(txt(p, '#doneBannerTxt'), '오늘 목표 달성', '목표 달성 문구');
   includes(txt(p, '#goalProg'), '/ 10 문제 ✓', '목표 달성 진행률');
   eq(q(p, '#goalBar').style.width, '100%', '진행률 바 100%');
-  eq(S(p).daily[W.PGLQ.todayStr() + '|all'].done, 4, '전체 분야 큐 진행은 따로 보존(4문제)');
-  // 보너스 문제: 목표 달성 후에도 다음 문제 계속
+  eq(S(p).daily[W.PGLQ.todayStr() + '|all'].done, 5, '전체 분야 큐 진행은 따로 보존(5문제)');
   includes(txt(p, '#qCard .js-num-badge'), '보너스', '목표 달성 후 보너스 문제 표시');
-  // 시트에서 전체로 복귀
   click(p, '#btnTrackSheet');
   click(p, '#sheetTrackList [data-ltrk="all"]');
   eq(S(p).settings.lockTrack, 'all', '전체 분야로 복귀');
-  eq(txt(p, '#goalProg'), '4 / 10 문제', '전체 분야 진행률 복원 4 / 10');
+  eq(txt(p, '#goalProg'), '5 / 10 문제', '전체 분야 진행률 복원 5 / 10');
   click(p, '#btnDoneReview');
-  eq(q(p, '#scrReview').classList.contains('active'), true, '목표 달성 배너 "복습 보기" → 복습 탭');
+  eq(q(p, '#scrReview').classList.contains('active'), true, '목표 달성 배너 "복습 보기" → 파크골프 탭');
+  // 잠금 분야: 생체 필기 4지선다 트랙도 잠금 퀴즈에서 동작
+  click(p, '.tabBtn[data-tab="lock"]');
+  click(p, '#btnTrackSheet');
+  click(p, '#sheetTrackList [data-ltrk="written"]');
+  const dWrittenLock = S(p).daily[W.PGLQ.todayStr() + '|written'];
+  ok(dWrittenLock && dWrittenLock.ids.length === 10 && dWrittenLock.ids.every(id => BY_ID[id].type === 'mc'), '생체 필기 잠금 트랙 큐 10문제 = 전부 4지선다');
+  eq(txt(p, '#qCard .js-type-badge'), '4지선다', '생체 필기 잠금 트랙 첫 문제 4지선다');
+  includes(txt(p, '#trackInfo'), '생체·노인·유소년 필기 · 180문항', '생체 필기 트랙 정보');
+  const lockW = curLockItem(p);
+  click(p, '#qCard .js-mc-btn[data-idx="' + lockW.ans + '"]');
+  includes(txt(p, '#qCard .js-fb-head'), '정답!', '잠금 4지선다 정답 피드백');
+  click(p, '#unlockBar');
+  eq(curDaily(p).pos, 1, '잠금 4지선다 다음 문제로 이동');
+  click(p, '#btnTrackSheet');
+  click(p, '#sheetTrackList [data-ltrk="all"]');
 
-  /* ---------- 13. 상태 영속성 (새 페이지에서 localStorage 복원) ---------- */
+  /* ---------- 13. 상태 영속성 ---------- */
   console.log('== 13. 상태 영속성 ==');
   const saved = W.localStorage.getItem(LS_KEY);
   ok(saved && saved.length > 100, 'localStorage 저장 확인 (' + saved.length + ' bytes)');
@@ -675,17 +866,20 @@ function answerLockWrong(p) {
   eq(p2.errors.length, 0, '새 페이지 JS 오류 0건 ' + JSON.stringify(p2.errors));
   const restWrong = Object.keys(p2.window.PGLQ.getState().wrong).length;
   ok(restWrong >= 1, '새 페이지 오답 노트 복원 (' + restWrong + ')');
-  eq(txt(p2, '#goalProg'), '4 / 10 문제', '새 페이지에서 오늘 진행률 복원 4 / 10');
+  eq(txt(p2, '#goalProg'), '5 / 10 문제', '새 페이지에서 오늘 진행률 복원 5 / 10');
 
   /* ---------- 14. 단일 실행 HTML(downloads) 로드 확인 ---------- */
   console.log('== 14. 단일 실행 HTML ==');
   const singlePath = path.join(ROOT, '..', '..', 'downloads', 'parkgolf-lockquiz.html');
   if (fs.existsSync(singlePath)) {
     const p3 = newPage();
+    await sleep(60);
     const singleHtml = fs.readFileSync(singlePath, 'utf8');
     ok(singleHtml.indexOf('manifest.json') < 0, '단일 HTML manifest.json 참조 없음');
     ok(singleHtml.indexOf('id="bankData"') > 0, '단일 HTML 문항 데이터 내장');
+    ok(singleHtml.indexOf('"mc":[') > 0 && singleHtml.indexOf('w-ped-01') > 0, '단일 HTML 필기 4지선다 180문항 내장');
     ok(!/https?:\/\/[^"'\s]+\.(js|css|woff2?)/.test(singleHtml), '단일 HTML 외부 JS/CSS/폰트 0');
+    eq(p3.window.PGLQ._internals.ITEMS.length, 1037, '단일 HTML 앱 문항 1037 로드');
     p3.dom.window.close();
   } else {
     console.log('  [SKIP] downloads/parkgolf-lockquiz.html 없음');
@@ -702,7 +896,6 @@ function answerLockWrong(p) {
     speak(o) { calls4.push(o); return Promise.resolve(); },
     stop() { return Promise.resolve(); }
   } } };
-  // 잠금 카드: OX 답하면 해설 읽기 버튼 표시
   const ox4 = answerLockCorrect(p4);
   ok(!q(p4, '#qCard .js-fb-speak').classList.contains('hidden'), 'OX 피드백에 해설 읽기 버튼 표시');
   eq(txt(p4, '#qCard .js-fb-speak'), '🔊 해설 듣기', 'OX 해설 읽기 버튼 라벨');
@@ -712,6 +905,19 @@ function answerLockWrong(p) {
   includes(fbTxt, ox4.q, '해설 읽기에 질문 포함');
   includes(fbTxt, '정답은 ' + (ox4.a ? '오' : '엑스') + '예요', '해설 읽기에 정답 포함');
   includes(fbTxt, ox4.exp.slice(0, 10), '해설 읽기에 해설 포함');
+  // 4지선다 해설 읽기
+  W4.PGLQ.openPractice(['w-ped-01'], 0, '4지선다 읽기 테스트');
+  const w1 = I4.BY_ID['w-ped-01'];
+  click(p4, '#practiceCard .js-mc-btn[data-idx="' + w1.ans + '"]');
+  ok(!q(p4, '#practiceCard .js-fb-speak').classList.contains('hidden'), '4지선다 피드백에 해설 읽기 버튼 표시');
+  calls4.length = 0;
+  click(p4, '#practiceCard .js-fb-speak'); await sleep(10);
+  eq(calls4.length, 1, '4지선다 해설 읽기 → 네이티브 TTS speak 호출');
+  const mcTxt = (calls4[0] && calls4[0].text) || '';
+  includes(mcTxt, '정답은 4번', '4지선다 해설 읽기에 정답 번호 포함');
+  includes(mcTxt, w1.choices[w1.ans], '4지선다 해설 읽기에 정답 보기 포함');
+  includes(mcTxt, w1.exp.slice(0, 10), '4지선다 해설 읽기에 해설 포함');
+  click(p4, '#btnPracticeClose');
   // 구술 모범 답안: HTML <b>·<br> 제거하고 읽기
   const oral4 = I4.ITEMS.find(x => x.type === 'oral' && /<b>/.test(x.a || ''));
   ok(!!oral4, 'HTML 강조가 있는 구술 문항 존재');
@@ -742,7 +948,76 @@ function answerLockWrong(p) {
   calls4.length = 0;
   click(p4, sd); await sleep(10);
   ok(calls4.length === 1 && calls4[0].text.length > 20, '문제·해설 듣기 → 네이티브 TTS speak 호출');
+  // 생체 필기 목록 읽기
+  click(p4, '.tabBtn[data-tab="written"]');
+  calls4.length = 0;
+  const wrSpeak = q(p4, '#writtenList .bCard button[data-act="speak"]');
+  ok(!!wrSpeak, '필기 카드에 읽기 버튼 존재');
+  click(p4, wrSpeak); await sleep(10);
+  ok(calls4.length === 1 && calls4[0].text.indexOf('모스턴') >= 0, '필기 목록 읽기 → 첫 필기 질문 읽기');
   p4.dom.window.close();
+
+  /* ---------- 16. 읽어주기 자동 정지 훅 (탭 전환·문제 전환·백그라운드) ---------- */
+  console.log('== 16. 읽어주기 자동 정지 훅 ==');
+  const appListeners = {};
+  const p5 = newPage(null, (w) => {
+    w.Capacitor = { Plugins: { App: { addListener(name, fn) { appListeners[name] = fn; return Promise.resolve(); } } } };
+  });
+  await sleep(60);
+  const W5 = p5.window, D5 = p5.document;
+  eq(p5.errors.length, 0, '자동 정지 테스트 페이지 JS 오류 0건 ' + JSON.stringify(p5.errors));
+  let stop5 = 0, speak5 = 0;
+  W5.Capacitor.Plugins.TextToSpeech = {
+    speak() { speak5++; return new Promise(function () {}); },
+    stop() { stop5++; return Promise.resolve(); }
+  };
+  eq(W5.PGLQ.initAppStateBridge(), true, 'Capacitor App appStateChange 리스너 등록');
+  ok(typeof appListeners.appStateChange === 'function', 'appStateChange 콜백 등록');
+  // 1) visibilitychange (hidden)
+  click(p5, '#btnSpeak');
+  eq(speak5, 1, '읽어주기 시작');
+  includes(txt(p5, '#btnSpeak'), '읽기 멈춤', '읽는 중 상태');
+  try { Object.defineProperty(D5, 'hidden', { value: true, configurable: true }); } catch (e) {}
+  D5.dispatchEvent(new W5.Event('visibilitychange'));
+  eq(stop5, 1, 'visibilitychange(hidden) → stopSpeak() 호출');
+  includes(txt(p5, '#btnSpeak'), '읽어주기', '백그라운드 전환 후 버튼 원복');
+  try { Object.defineProperty(D5, 'hidden', { value: false, configurable: true }); } catch (e) {}
+  D5.dispatchEvent(new W5.Event('visibilitychange'));
+  eq(stop5, 1, 'visibilitychange(visible) → 추가 stop 없음');
+  // 2) pagehide
+  click(p5, '#btnSpeak');
+  eq(speak5, 2, '다시 읽어주기 시작');
+  W5.dispatchEvent(new W5.Event('pagehide'));
+  eq(stop5, 2, 'pagehide → stopSpeak() 호출');
+  // 3) appStateChange(isActive:false)
+  click(p5, '#btnSpeak');
+  eq(speak5, 3, '다시 읽어주기 시작');
+  appListeners.appStateChange({ isActive: false });
+  eq(stop5, 3, 'appStateChange(isActive:false) → stopSpeak() 호출');
+  click(p5, '#btnSpeak');
+  eq(speak5, 4, '다시 읽어주기 시작');
+  appListeners.appStateChange({ isActive: true });
+  eq(stop5, 3, 'appStateChange(isActive:true) → 정지하지 않음');
+  // 4) 탭 전환
+  click(p5, '#btnSpeak'); // 이전 읽기 정지 (stop 누적)
+  click(p5, '#btnSpeak'); // 새로 읽기 시작
+  const stopBeforeTab = stop5;
+  click(p5, '.tabBtn[data-tab="written"]');
+  ok(stop5 >= stopBeforeTab + 1, '탭 전환 → stopSpeak() 호출');
+  includes(txt(p5, '#btnSpeak'), '읽어주기', '탭 전환 후 버튼 원복');
+  // 5) 문제 전환(다음 문제) 시 정지
+  click(p5, '.tabBtn[data-tab="lock"]');
+  W5.PGLQ.openPractice(['w-ped-01', 'w-ped-02'], 0, '전환 테스트');
+  const wA = W5.PGLQ._internals.BY_ID['w-ped-01'];
+  click(p5, '#practiceCard .js-mc-btn[data-idx="' + wA.ans + '"]');
+  const fbSpeak5 = q(p5, '#practiceCard .js-fb-speak');
+  fbSpeak5.click();
+  await sleep(10);
+  includes(txt(p5, '#practiceCard .js-fb-speak'), '멈춤', '해설 읽기 시작');
+  const stopBeforeNext = stop5;
+  click(p5, '#btnPracticeNext');
+  ok(stop5 >= stopBeforeNext + 1, '다음 문제 전환(card.load) → stopSpeak() 호출');
+  p5.dom.window.close();
 
   console.log('\n================ 테스트 결과 ================');
   console.log(`PASS ${pass} / FAIL ${fail}`);

@@ -91,11 +91,11 @@ input, textarea { font-family: inherit; }
 }
 .tabBtn {
   flex: 1; border: 0; background: transparent; color: var(--muted);
-  padding: 9px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  font-size: 1em; line-height: 1.15; transition: color .2s;
+  padding: 9px 2px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 1em; line-height: 1.15; transition: color .2s; min-width: 0;
 }
-.tabBtn span { font-size: 1.2em; line-height: 1.1; }
-.tabBtn em { font-style: normal; font-size: .72em; font-weight: 700; letter-spacing: -.01em; }
+.tabBtn span { font-size: 1.18em; line-height: 1.1; }
+.tabBtn em { font-style: normal; font-size: .64em; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
 .tabBtn.active { color: var(--gold); }
 .tabBtn.active em { color: var(--gold); }
 
@@ -172,6 +172,8 @@ html[data-theme="light"] .badge.type-ox { color: #FFFDF7; }
 .badge.type-short { background: var(--emerald); color: #FFFFFF; }
 html[data-theme="light"] .badge.type-short { background: #0B3D2E; }
 .badge.type-oral { background: var(--emerald-soft); color: var(--gold); border-color: var(--gold); }
+.badge.type-mc { background: #355C7D; color: #FFFFFF; }
+html[data-theme="light"] .badge.type-mc { background: #2E4F6B; color: #FFFFFF; }
 .badge.cat { background: var(--bg2); color: var(--muted); border-color: var(--line); }
 .badge.src { background: transparent; color: var(--gold); border: 1px dashed var(--gold); }
 .badge.num { margin-left: auto; background: transparent; color: var(--muted); padding-right: 0; }
@@ -212,6 +214,28 @@ html[data-theme="dark"] .primaryBtn { color: #1A1405; }
 .autoHint { margin-top: 10px; font-size: .84em; font-weight: 700; line-height: 1.45; padding: 10px 12px; border-radius: 13px; }
 .autoHint.hit { background: var(--green-soft); color: var(--green); }
 .autoHint.miss { background: var(--cream-soft); color: var(--gold); }
+
+/* 4지선다 */
+.mcChoices { display: flex; flex-direction: column; gap: 8px; }
+.mcBtn {
+  display: flex; width: 100%; align-items: center; gap: 10px; min-height: 48px;
+  padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--line);
+  background: var(--card2); color: var(--text); font-size: .95em; font-weight: 700;
+  text-align: left; line-height: 1.38; transition: transform .1s, border-color .15s, background .15s, opacity .15s;
+}
+.mcBtn:active { transform: scale(.985); }
+.mcBtn .mcNum {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: .95em; background: var(--bg2); color: var(--muted); border: 1px solid var(--line);
+}
+.mcBtn .mcText { flex: 1; min-width: 0; }
+.mcBtn.ok { border-color: var(--green); background: var(--green-soft); }
+.mcBtn.ok .mcNum { background: var(--green); color: #04150E; border-color: var(--green); }
+.mcBtn.bad { border-color: var(--red); background: var(--red-soft); }
+.mcBtn.bad .mcNum { background: var(--red); color: #FFFFFF; border-color: var(--red); }
+.mcBtn.dim { opacity: .48; }
+.mcBtn:disabled { cursor: default; }
 
 /* 구술 · 면접 */
 .oralTimerRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -296,6 +320,20 @@ html[data-theme="light"] .gradeBtn.good { color: #FFFDF7; }
 .scrHead h2 { margin: 0; font-size: 1.25em; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; flex: 0 0 auto; }
 .bankCount { font-size: .66em; color: var(--muted); font-weight: 700; text-align: right; line-height: 1.35; margin-left: auto; }
 .reviewBody, .settingsBody { padding: 0 14px; }
+
+.honestNote {
+  font-size: .78em; line-height: 1.55; color: var(--muted); background: var(--card2);
+  border: 1px dashed var(--line); border-radius: 13px; padding: 10px 12px; margin: 2px 0 4px;
+}
+.honestNote b { color: var(--gold); font-weight: 800; }
+.wrStat { margin-top: 9px; font-size: .74em; color: var(--muted); font-weight: 700; }
+.chip .miniTag { font-style: normal; font-size: .8em; font-weight: 800; color: var(--gold); margin-left: 4px; opacity: .9; }
+.chip.active .miniTag { color: inherit; }
+.bChoices { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.bChoice { font-size: .82em; line-height: 1.45; color: var(--muted); background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; }
+.bChoice b { color: var(--muted); margin-right: 4px; }
+.bChoice.ok { color: var(--green); border-color: var(--green); background: var(--green-soft); font-weight: 800; }
+.bChoice.ok b { color: var(--green); }
 
 .searchRow { display: flex; gap: 8px; align-items: stretch; }
 .searchRow input {
