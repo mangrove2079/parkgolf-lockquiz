@@ -9,8 +9,9 @@
      - HTML id 중복 0건 · 모든 getElementById("X") 대상 id 존재
      - 필수 UI id 존재 (잠금·복습·설정 화면)
      - 인라인 스크립트 문법(node --check)
-     - 문항 데이터 865 = OX 315 + 단답 303 + 구술·면접 247 (출처 정리 후: cert 822 + 국가자격 43)
-       · cert_bank_900.json 822문항 반영 · 금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 0건
+     - 문항 데이터 857 = OX 312 + 단답 300 + 구술·면접 245 (2026 공식규정 반영 후: cert 814 + 국가자격 43)
+       · cert_bank_900.json 814문항 반영 · 금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 0건
+       · 2026 팩트체크 삭제 8건(ox219·ox231·ox254·sh205·sh206·sh244·or124·or184) 미포함
   4. manifest.json 아이콘 · PNG 해상도
   5. 단일 실행 HTML(downloads/parkgolf-lockquiz.html) 존재·내용 일치
   6. GitHub Actions 워크플로 필수 단계 포함 · SYSTEM_ALERT_WINDOW 금지 가드 포함
@@ -205,13 +206,13 @@ def main():
 
     if bank:
         ox, sh, oral = bank.get("ox", []), bank.get("short", []), bank.get("oral", [])
-        if (len(ox), len(sh), len(oral)) == (315, 303, 247) and len(ox) + len(sh) + len(oral) == 865:
-            ok("문항 수: OX 315 · 단답 303 · 구술·면접 247 = 총 865 (파크골프 822 + 국가자격 43)")
+        if (len(ox), len(sh), len(oral)) == (312, 300, 245) and len(ox) + len(sh) + len(oral) == 857:
+            ok("문항 수: OX 312 · 단답 300 · 구술·면접 245 = 총 857 (파크골프 814 + 국가자격 43)")
         else:
             fail(f"문항 수 불일치: {len(ox)} / {len(sh)} / {len(oral)}")
         allids = [x["id"] for t in (ox, sh, oral) for x in t]
-        if len(set(allids)) == 865:
-            ok("문항 id 865개 전부 고유")
+        if len(set(allids)) == 857:
+            ok("문항 id 857개 전부 고유")
         else:
             fail(f"문항 id 중복: {len(allids) - len(set(allids))}건")
         # 출처 정리: 금지 키워드 잔존 0건 (대소문자 무관, 전 필드 검사)
@@ -230,8 +231,8 @@ def main():
         cert_ids = [x["id"] for tp in ("ox", "short", "oral") for x in cert_raw[tp]]
         cert_total = len(cert_ids)
         idset = set(allids)
-        if cert_total == 822 and all(i in idset for i in cert_ids):
-            ok("cert_bank_900.json 822문항 100% 앱에 반영")
+        if cert_total == 814 and all(i in idset for i in cert_ids):
+            ok("cert_bank_900.json 814문항 100% 앱에 반영")
         else:
             fail(f"cert_bank_900.json 반영 이상: {cert_total}문항 / 누락 {sum(1 for i in cert_ids if i not in idset)}개")
         nat = [x for t in (ox, sh, oral) for x in t if x.get("src")]
@@ -248,16 +249,19 @@ def main():
             ok("KHS_LAB 근거 2문항(nlife-or4 · nyouth-or4) 삭제 확인")
         else:
             fail("nlife-or4 / nyouth-or4 가 아직 남아 있음")
+        fc_deleted = ("ox219", "ox231", "ox254", "sh205", "sh206", "sh244", "or124", "or184")
+        left = [i for i in fc_deleted if i in idset]
+        (ok if not left else fail)("2026 팩트체크 삭제 8건(ox219·ox231·ox254·sh205·sh206·sh244·or124·or184) 미포함" if not left else f"팩트체크 삭제 문항 잔존: {left}")
         tr_all = Counter(x.get("tr") for t in (ox, sh, oral) for x in t)
-        expect_tr = Counter({"p2": 375, "p1": 150, "judge": 297, "life": 14, "senior": 15, "youth": 14})
+        expect_tr = Counter({"p2": 370, "p1": 150, "judge": 294, "life": 14, "senior": 15, "youth": 14})
         if tr_all == expect_tr:
-            ok("트랙 분포: 지도사 2급 375 · 지도사 1급 150 · 심판 297 · 생활 14 · 노인 15 · 유소년 14")
+            ok("트랙 분포: 지도사 2급 370 · 지도사 1급 150 · 심판 294 · 생활 14 · 노인 15 · 유소년 14")
         else:
             fail(f"트랙 분포 이상: {dict(tr_all)}")
-        if (stats and stats.get("total") == 865 and stats.get("source_cert_preserved") is True
-                and stats.get("cert_bank_items") == 822 and stats.get("national_items") == 43
+        if (stats and stats.get("total") == 857 and stats.get("source_cert_preserved") is True
+                and stats.get("cert_bank_items") == 814 and stats.get("national_items") == 43
                 and stats.get("banned_source_hits") == 0):
-            ok("bank_stats.json 이 은행 데이터와 일치(865 · cert 822+국가 43 · 금지 출처 0)")
+            ok("bank_stats.json 이 은행 데이터와 일치(857 · cert 814+국가 43 · 금지 출처 0)")
         else:
             fail("bank_stats.json 불일치")
         # 각 문항 필수 필드
@@ -275,7 +279,7 @@ def main():
         if bad:
             fail(f"필수 필드 누락 문항 {len(bad)}개: {bad[:5]}")
         else:
-            ok("865문항 필수 필드(질문·분야·근거·해설/정답/모범답안·포인트) 완비")
+            ok("857문항 필수 필드(질문·분야·근거·해설/정답/모범답안·포인트) 완비")
 
     for i, sc in enumerate(js_scripts):
         bad_ctrl = [c for c in sc if ord(c) < 32 and c not in "\n\r\t"]
@@ -424,8 +428,8 @@ def main():
         else:
             fail("단일 HTML 내용 누락")
         bank_single = json.loads(re.search(r'<script id="bankData" type="application/json">(.*?)</script>', st, re.S).group(1))
-        if sum(len(v) for v in bank_single.values()) == 865:
-            ok("단일 HTML 문항 865개 포함")
+        if sum(len(v) for v in bank_single.values()) == 857:
+            ok("단일 HTML 문항 857개 포함")
         else:
             fail("단일 HTML 문항 수 불일치")
     else:

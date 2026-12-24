@@ -1,6 +1,6 @@
 /* =====================================================================
    파크골프 자격증 잠금퀴즈 — 앱 로직 (Capacitor 6 오프라인 웹앱)
-   KHS_LAB · com.khslab.parkgolflockquiz · v1.0.0
+   KHS_LAB · com.khslab.parkgolflockquiz · v1.0.0 (2026 공식규정 반영 814+43)
    ===================================================================== */
 (function () {
   'use strict';
@@ -10,7 +10,7 @@
   var OFFICIAL_URL = 'https://sqms.kspo.or.kr/main/main.kspo';
   var TYPE_LABEL = { ox: 'OX', short: '단답', oral: '구술 · 면접' };
   var TRACKS = [
-    { id: 'all', name: '전체 분야', short: '전체', sub: '파크골프 822 + 국가자격 연습 43' },
+    { id: 'all', name: '전체 분야', short: '전체', sub: '파크골프 814 + 국가자격 연습 43' },
     { id: 'p2', name: '파크골프 지도사 2급', short: '지도사 2급', sub: '파크골프 지도자 · 기초 경기규칙' },
     { id: 'p1', name: '파크골프 지도사 1급', short: '지도사 1급', sub: '심화 경기규칙 · 운영/판정' },
     { id: 'judge', name: '파크골프 심판', short: '심판', sub: '심판 규정 · 자격검정' },
@@ -936,7 +936,7 @@
     $('btnStartWrongPractice').textContent = '▶ 오답 노트 다시 풀기 (' + wn + ')';
     $('btnStartFavPractice').textContent = '▶ 즐겨찾기 복습 (' + fn + ')';
     $('taBest').textContent = '최고 ' + (S.bestTA.score || 0) + '점';
-    $('bankCount').textContent = '총 ' + ITEM_COUNTS.total + '문항 · 파크골프 822 + 국가자격 연습 43';
+    $('bankCount').textContent = '총 ' + ITEM_COUNTS.total + '문항 · 파크골프 814 + 국가자격 연습 43';
   }
 
   function updateReviewStats() {

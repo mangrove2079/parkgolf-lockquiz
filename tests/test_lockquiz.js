@@ -83,15 +83,15 @@ function answerLockWrong(p) {
   eq(D.documentElement.getAttribute('data-app-ready'), '1', '앱 초기화 완료');
   eq(p.errors.length, 0, '초기 로드 JS 오류 0건 ' + JSON.stringify(p.errors));
 
-  /* ---------- 1. 865문항 전수 무결성 + 출처 정리 ---------- */
+  /* ---------- 1. 857문항 전수 무결성 + 출처 정리 + 2026 공식규정 ---------- */
   console.log('== 1. 문항 데이터 무결성 ==');
   const I = W.PGLQ._internals;
   const ITEMS = I.ITEMS, BY_ID = I.BY_ID, COUNTS = I.ITEM_COUNTS;
-  eq(ITEMS.length, 865, '전체 문항 865');
-  eq(COUNTS.ox, 315, 'OX 315 (297+18)');
-  eq(COUNTS.short, 303, '단답 303 (288+15)');
-  eq(COUNTS.oral, 247, '구술·면접 247 (237+10)');
-  eq(new Set(ITEMS.map(x => x.id)).size, 865, 'id 865개 고유');
+  eq(ITEMS.length, 857, '전체 문항 857');
+  eq(COUNTS.ox, 312, 'OX 312 (294+18)');
+  eq(COUNTS.short, 300, '단답 300 (285+15)');
+  eq(COUNTS.oral, 245, '구술·면접 245 (235+10)');
+  eq(new Set(ITEMS.map(x => x.id)).size, 857, 'id 857개 고유');
   let badField = 0, natBad = 0;
   const trCount = {};
   ITEMS.forEach(it => {
@@ -102,11 +102,11 @@ function answerLockWrong(p) {
     if (it.type === 'oral' && (!it.a || !it.point)) badField++;
     if (it.isNat) { if (it.src !== '자체 핵심 연습 · 저작권 준수' || !/^https:\/\/sqms\.kspo\.or\.kr/.test(it.official || '')) natBad++; }
   });
-  eq(badField, 0, '865문항 필수 필드 누락 0');
+  eq(badField, 0, '857문항 필수 필드 누락 0');
   const natItems = ITEMS.filter(x => x.isNat);
   eq(natItems.length, 43, '국가자격 자체 연습 43문항');
   eq(natBad, 0, '국가자격 43문항 배지 + sqms.kspo.or.kr 공식 링크');
-  eq(['p2', 'p1', 'judge', 'life', 'senior', 'youth'].map(k => trCount[k]).join(','), '375,150,297,14,15,14', '트랙 분포 p2 375·p1 150·judge 297·life 14·senior 15·youth 14');
+  eq(['p2', 'p1', 'judge', 'life', 'senior', 'youth'].map(k => trCount[k]).join(','), '370,150,294,14,15,14', '트랙 분포 p2 370·p1 150·judge 294·life 14·senior 15·youth 14');
   // 출처 정리: 금지 키워드(KHS_LAB·KHS·국민건강안전연구소·스포츠안전재단·안전교실·EP.) 잔존 0
   const SOURCE_KEYS = ['q', 'a', 'exp', 'point', 'ref', 'src', 'source', 'basis'];
   const BANNED_TERMS = ['khs_lab', 'khs', '국민건강안전연구소', '스포츠안전재단', '안전교실', 'ep.'];
@@ -114,10 +114,18 @@ function answerLockWrong(p) {
   eq(bannedHits.length, 0, '금지 출처 키워드 잔존 문항 0건' + (bannedHits.length ? ' → ' + bannedHits.slice(0, 3).map(x => x.id).join(',') : ''));
   ok(!BY_ID['nlife-or4'] && !BY_ID['nyouth-or4'], 'KHS_LAB 근거 2문항(nlife-or4·nyouth-or4) 삭제 확인');
   ok(!BY_ID['ox85'] && !BY_ID['sh273'] && !BY_ID['or230'], '출처 정리로 삭제된 기존 문항(ox85·sh273·or230 등) 미포함');
-  // 원본 JSON과 100% 동일성 확인 (cert_bank_900.json 822 + national_tracks.json 43)
+  ok(!BY_ID['ox219'] && !BY_ID['ox231'] && !BY_ID['ox254'] && !BY_ID['sh205'] && !BY_ID['sh206'] && !BY_ID['sh244'] && !BY_ID['or124'] && !BY_ID['or184'], '2026 팩트체크 삭제 8문항(ox219·ox231·ox254·sh205·sh206·sh244·or124·or184) 미포함');
+  eq(BY_ID['ox247'].a, true, 'ox247 정답 O(참)로 교정');
+  includes(BY_ID['sh113'].answer, '135', 'sh113 도그레그 135도 이상');
+  includes(BY_ID['sh252'].answer, '170', 'sh252 홀컵 깊이 170mm 이상');
+  includes(BY_ID['sh242'].answer, '3명', 'sh242 인증심사 위원 3명 이상');
+  ok(BY_ID['ox165'].exp.indexOf('상충') >= 0 && BY_ID['ox204'].exp.indexOf('상충') >= 0, '마크 불응 상충(2벌타 vs 매너위반) 해설 병기');
+  ok(BY_ID['ox263'].exp.indexOf('220mm') >= 0 && BY_ID['sh250'].exp.indexOf('220mm') >= 0, '홀컵 외경 210/220mm 상충 해설 병기');
+  ok(BY_ID['or57'].a.indexOf('공 교체') < 0 || BY_ID['or57'].a.indexOf('공 교체는') >= 0, 'or57 공 교체 제외 정리');
+  // 원본 JSON과 100% 동일성 확인 (cert_bank_900.json 814 + national_tracks.json 43)
   const cert = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'cert_bank_900.json'), 'utf8'));
   const nat = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'national_tracks.json'), 'utf8'));
-  eq(['ox', 'short', 'oral'].reduce((n, tp) => n + cert[tp].length, 0), 822, 'cert_bank_900.json 822문항 (출처 정리 후)');
+  eq(['ox', 'short', 'oral'].reduce((n, tp) => n + cert[tp].length, 0), 814, 'cert_bank_900.json 814문항 (출처 정리·2026 공식규정 반영 후)');
   eq(['life', 'senior', 'youth'].reduce((n, tr) => n + nat[tr].length, 0), 43, 'national_tracks.json 43문항');
   let certMissing = 0, same = 0, total = 0;
   ['ox', 'short', 'oral'].forEach(tp => cert[tp].forEach(x => {
@@ -125,8 +133,8 @@ function answerLockWrong(p) {
     if (!a) { certMissing++; return; }
     if (a.q === x.q && a.cat === x.cat && a.ref === x.ref && (tp === 'ox' ? a.a === x.a && a.exp === x.exp : tp === 'short' ? a.answer === x.answer && JSON.stringify(a.accept) === JSON.stringify(x.accept) : a.a === x.a && a.point === x.point)) same++;
   }));
-  eq(certMissing, 0, 'cert_bank 822문항 전부 앱에 반영');
-  eq(same, total, 'cert_bank 822문항 내용 100% 동일 (질문·정답·해설·포인트)');
+  eq(certMissing, 0, 'cert_bank 814문항 전부 앱에 반영');
+  eq(same, total, 'cert_bank 814문항 내용 100% 동일 (질문·정답·해설·포인트)');
 
   /* ---------- 2. 잠금 화면 초기 상태 ---------- */
   console.log('== 2. 잠금 화면 초기 상태 ==');
@@ -305,10 +313,10 @@ function answerLockWrong(p) {
   console.log('== 7. 복습 · 문제은행 ==');
   click(p, '.tabBtn[data-tab="review"]');
   eq(q(p, '#scrReview').classList.contains('active'), true, '복습 탭 전환');
-  includes(txt(p, '#bankCount'), '총 865문항 · 파크골프 822 + 국가자격 연습 43', '문제은행 총 865문항 표기');
-  eq(txt(p, '#cntOx'), '315', '유형 칩 OX 315');
-  eq(txt(p, '#cntShort'), '303', '유형 칩 단답 303');
-  eq(txt(p, '#cntOral'), '247', '유형 칩 구술·면접 247');
+  includes(txt(p, '#bankCount'), '총 857문항 · 파크골프 814 + 국가자격 연습 43', '문제은행 총 857문항 표기');
+  eq(txt(p, '#cntOx'), '312', '유형 칩 OX 312');
+  eq(txt(p, '#cntShort'), '300', '유형 칩 단답 300');
+  eq(txt(p, '#cntOral'), '245', '유형 칩 구술·면접 245');
   includes(txt(p, '#typeChips'), '구술 · 면접', '유형 필터 라벨 "구술 · 면접"');
   eq(txt(p, '#cntWrong'), '2', '오답 노트 2건(OX 오답 + 구술 다시 연습)');
   eq(txt(p, '#cntFav'), '1', '즐겨찾기 1건');
@@ -323,12 +331,12 @@ function answerLockWrong(p) {
     ok(trackChips.some(c => c.textContent.trim() === name), '분야 필터 "' + name + '"');
   });
   click(p, '#trackChips [data-track="judge"]');
-  includes(txt(p, '#searchInfo'), '297문항', '심판 트랙 297문항');
+  includes(txt(p, '#searchInfo'), '294문항', '심판 트랙 294문항');
   includes(txt(p, '#searchInfo'), '파크골프 심판', '심판 트랙 라벨');
   click(p, '#trackChips [data-track="p1"]');
   includes(txt(p, '#searchInfo'), '150문항', '지도사 1급 트랙 150문항');
   click(p, '#trackChips [data-track="p2"]');
-  includes(txt(p, '#searchInfo'), '375문항', '지도사 2급 트랙 375문항');
+  includes(txt(p, '#searchInfo'), '370문항', '지도사 2급 트랙 370문항');
   click(p, '#trackChips [data-track="life"]');
   includes(txt(p, '#searchInfo'), '14문항', '생활스포츠지도사 2급 트랙 14문항');
   includes(txt(p, '#searchInfo'), '자체 연습', '국가자격 트랙 자체 연습 안내');
@@ -338,17 +346,17 @@ function answerLockWrong(p) {
   eq(qa(p, '#bankList .bCard').length, 3, '생활 트랙 구술 카드 3개');
   click(p, '#trackChips [data-track="all"]');
   click(p, '#typeChips [data-type="oral"]');
-  includes(txt(p, '#searchInfo'), '247문항', '전체 구술·면접 247문항');
+  includes(txt(p, '#searchInfo'), '245문항', '전체 구술·면접 245문항');
   click(p, '#typeChips [data-type="all"]');
   // 검색
   q(p, '#searchInput').value = '벌타';
   q(p, '#searchInput').dispatchEvent(new W.Event('input', { bubbles: true }));
   await sleep(260);
   const searchCount = parseInt((txt(p, '#searchInfo').match(/검색 결과 (\d+)문항/) || [])[1], 10);
-  ok(searchCount > 0 && searchCount < 865, '키워드 검색 "벌타" → ' + searchCount + '문항');
+  ok(searchCount > 0 && searchCount < 857, '키워드 검색 "벌타" → ' + searchCount + '문항');
   ok(qa(p, '#bankList .bCard').every(c => /벌타/.test(BY_ID[c.dataset.id]._search)), '검색 결과가 모두 "벌타" 포함');
   click(p, '#btnSearchClear');
-  includes(txt(p, '#searchInfo'), '검색 결과 865문항', '검색 지우기 → 전체 865');
+  includes(txt(p, '#searchInfo'), '검색 결과 857문항', '검색 지우기 → 전체 857');
   // 오답 노트 모드
   click(p, '#modeChips [data-mode="wrong"]');
   const wrongCards = qa(p, '#bankList .bCard');
@@ -411,7 +419,7 @@ function answerLockWrong(p) {
   click(p, '#btnTimeAttack');
   ok(!q(p, '#modalTA').classList.contains('hidden'), '타임어택 모달 열림');
   ok(!q(p, '#taStartPanel').classList.contains('hidden'), '타임어택 시작 패널 표시');
-  includes(txt(p, '#taPoolInfo'), 'OX 315문항', '출제 범위 OX 315문항');
+  includes(txt(p, '#taPoolInfo'), 'OX 312문항', '출제 범위 OX 312문항');
   click(p, '#btnTAStart');
   ok(!q(p, '#taGame').classList.contains('hidden'), '타임어택 게임 화면 표시');
   ok(parseInt(txt(p, '#taTime'), 10) > 50, '타이머 60초 시작 (' + txt(p, '#taTime') + ')');
@@ -597,7 +605,7 @@ function answerLockWrong(p) {
   click(p, '#btnTrackSheet');
   ok(!q(p, '#sheetTrack').classList.contains('hidden'), '분야 선택 시트 열림');
   eq(qa(p, '#sheetTrackList .sheetTrackBtn').length, 7, '분야 시트 7개(전체+6트랙)');
-  includes(q(p, '#sheetTrackList').textContent, '375문항', '지도사 2급 375문항 표시');
+  includes(q(p, '#sheetTrackList').textContent, '370문항', '지도사 2급 370문항 표시');
   includes(q(p, '#sheetTrackList').textContent, '파크골프 지도사 1급', '지도사 1급 항목');
   includes(q(p, '#sheetTrackList').textContent, '노인스포츠지도사', '노인스포츠지도사 항목');
   click(p, '#sheetTrackList [data-ltrk="life"]');

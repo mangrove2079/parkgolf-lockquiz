@@ -1,14 +1,14 @@
 {
-  "total": 865,
+  "total": 857,
   "by_type": {
-    "ox": 315,
-    "short": 303,
-    "oral": 247
+    "ox": 312,
+    "short": 300,
+    "oral": 245
   },
   "by_track": {
     "p1": 150,
-    "p2": 375,
-    "judge": 297,
+    "p2": 370,
+    "judge": 294,
     "life": 14,
     "senior": 15,
     "youth": 14
@@ -16,23 +16,23 @@
   "type_by_track": {
     "ox": {
       "p1": 50,
-      "p2": 147,
-      "judge": 100,
+      "p2": 145,
+      "judge": 99,
       "life": 6,
       "senior": 6,
       "youth": 6
     },
     "short": {
       "p1": 50,
-      "p2": 138,
-      "judge": 100,
+      "p2": 136,
+      "judge": 99,
       "life": 5,
       "senior": 5,
       "youth": 5
     },
     "oral": {
-      "p2": 90,
-      "judge": 97,
+      "p2": 89,
+      "judge": 96,
       "p1": 50,
       "life": 3,
       "senior": 4,
@@ -50,7 +50,7 @@
     },
     "oral": {
       "p1": 50,
-      "p2_basic": 49
+      "p2_basic": 48
     }
   },
   "national": {
@@ -58,7 +58,7 @@
     "senior": 15,
     "youth": 14
   },
-  "cert_bank_items": 822,
+  "cert_bank_items": 814,
   "national_items": 43,
   "ids_unique": true,
   "source_cert_preserved": true,

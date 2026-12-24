@@ -2,7 +2,7 @@
 """「파크골프 자격증 잠금퀴즈」 단일 HTML 빌드 스크립트.
 
 입력:
-  data/cert_bank_900.json    파크골프 문제은행 (2026-12-24 출처 정리 후 822문항: OX 297 · 단답 288 · 구술 237)
+  data/cert_bank_900.json    파크골프 문제은행 (2026-12-24 출처 정리·2026 공식규정 반영 후 814문항: OX 294 · 단답 285 · 구술 235)
   data/national_tracks.json   국가자격증 3트랙 자체 연습 43문항 (생활 14 · 노인 15 · 유소년 14)
   src/index.html · src/style.css · src/app.js
 출력:
