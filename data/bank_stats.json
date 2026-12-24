@@ -1,0 +1,63 @@
+{
+  "total": 945,
+  "by_type": {
+    "ox": 318,
+    "short": 315,
+    "oral": 312
+  },
+  "by_track": {
+    "p1": 150,
+    "p2": 450,
+    "judge": 300,
+    "life": 15,
+    "senior": 15,
+    "youth": 15
+  },
+  "type_by_track": {
+    "ox": {
+      "p1": 50,
+      "p2": 150,
+      "judge": 100,
+      "life": 6,
+      "senior": 6,
+      "youth": 6
+    },
+    "short": {
+      "p1": 50,
+      "p2": 150,
+      "judge": 100,
+      "life": 5,
+      "senior": 5,
+      "youth": 5
+    },
+    "oral": {
+      "p2": 150,
+      "judge": 100,
+      "p1": 50,
+      "life": 4,
+      "senior": 4,
+      "youth": 4
+    }
+  },
+  "basic_split": {
+    "ox": {
+      "p1": 50,
+      "p2_basic": 50
+    },
+    "short": {
+      "p1": 50,
+      "p2_basic": 50
+    },
+    "oral": {
+      "p1": 50,
+      "p2_basic": 50
+    }
+  },
+  "national": {
+    "life": 15,
+    "senior": 15,
+    "youth": 15
+  },
+  "ids_unique": true,
+  "original_900_preserved": true
+}

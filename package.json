@@ -1,0 +1,25 @@
+{
+  "name": "parkgolf-lockquiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "파크골프 자격증 잠금퀴즈 — 잠금화면처럼 매일 푸는 파크골프 지도사·심판·국가자격증 문제은행 (Capacitor Android)",
+  "scripts": {
+    "add:android": "cap add android",
+    "sync": "cap sync android",
+    "open:android": "cap open android",
+    "assets": "capacitor-assets generate --android --iconBackgroundColor '#0E5A41' --iconBackgroundColorDark '#04231A' --splashBackgroundColor '#0B3D2E' --splashBackgroundColorDark '#04090A'",
+    "build:debug": "cd android && ./gradlew assembleDebug",
+    "build:release": "cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/filesystem": "^6.0.4",
+    "@capacitor/local-notifications": "^6.1.3",
+    "@capacitor/share": "^6.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^6.2.4"
+  }
+}

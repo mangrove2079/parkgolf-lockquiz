@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark" data-font="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>파크골프 자격증 잠금퀴즈 · KHS_LAB</title>
+<meta name="description" content="파크골프 지도사 2급·1급·심판, 생활스포츠지도사 2급, 노인·유소년스포츠지도사 구술·면접까지 — 잠금화면처럼 매일 푸는 자격증 문제은행">
+<meta name="theme-color" content="#0B3D2E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="잠금퀴즈">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='86'%3E%F0%9F%94%92%3C/text%3E%3C/svg%3E">
+<!--@CAP_ONLY_START-->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!--@CAP_ONLY_END-->
+<style>
+/*__STYLE__*/
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============================ 화면 1: 잠금 퀴즈 ============================ -->
+  <section id="scrLock" class="screen active" aria-label="잠금 퀴즈">
+    <header class="lockTop">
+      <div class="lockTopRow">
+        <div class="brand">🔒 KHS_LAB <span class="brandSub">파크골프 자격증 잠금퀴즈</span></div>
+        <button id="btnTrackSheet" class="trackPill" type="button" aria-label="잠금 퀴즈 분야 선택"><span id="trackPillText">분야 · 전체</span> ▾</button>
+      </div>
+      <div class="clockWrap">
+        <div id="clockTime" class="clockTime">00:00</div>
+        <div id="clockDate" class="clockDate">날짜 불러오는 중</div>
+      </div>
+      <div class="lockStats">
+        <div class="statBox">
+          <span class="statLabel">오늘 목표</span>
+          <strong id="goalProg">0 / 10 문제</strong>
+          <div class="bar"><i id="goalBar"></i></div>
+        </div>
+        <div class="statBox streak">
+          <span class="statLabel">연속 학습</span>
+          <strong id="streakTxt">🔥 0일째</strong>
+          <span id="streakSub" class="subTxt">오늘 첫 문제로 시작!</span>
+        </div>
+      </div>
+      <div id="trackInfo" class="trackInfo"></div>
+    </header>
+
+    <div id="doneBanner" class="doneBanner hidden">
+      <div id="doneBannerTxt" class="dbTxt">🎉 오늘 목표 달성!</div>
+      <button id="btnDoneReview" type="button">복습 보기</button>
+    </div>
+
+    <main id="lockMain">
+      <article id="qCard" class="qCard" aria-live="polite">
+        <div class="qBadges">
+          <span class="badge js-type-badge type-ox">OX</span>
+          <span class="badge cat js-cat-badge">경기규칙</span>
+          <span class="badge src js-src-badge hidden">자체 핵심 연습 · 저작권 준수</span>
+          <span class="badge num js-num-badge">1 / 10</span>
+        </div>
+        <div class="qText js-qtext">문제를 준비하고 있어요…</div>
+
+        <div class="answerArea js-ox-area">
+          <div class="oxArea">
+            <button class="oxBtn ox js-ox-o" type="button" aria-label="O 맞음">O</button>
+            <button class="oxBtn xx js-ox-x" type="button" aria-label="X 틀림">X</button>
+          </div>
+        </div>
+
+        <div class="answerArea js-short-area hidden">
+          <input class="shortInput js-short-input" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="정답을 입력하세요" aria-label="단답형 정답 입력">
+          <button class="primaryBtn js-short-check" type="button">정답 확인</button>
+          <div class="autoHint js-short-hint hidden"></div>
+        </div>
+
+        <div class="answerArea js-oral-area hidden">
+          <div class="oralTimerRow">
+            <button class="ghostBtn gold js-oral-timer" type="button">⏱ 생각 시간 30초</button>
+            <span class="timerTxt js-oral-timer-txt"></span>
+          </div>
+          <div class="oralStep js-oral-step">실전 면접처럼 잠깐 생각한 뒤, 먼저 소리 내어 답해 보고 모범 답안과 비교해 보세요.</div>
+          <button class="primaryBtn js-show-oral" type="button">모범 답안 · 핵심 키워드 보기</button>
+        </div>
+
+        <div class="feedback js-feedback hidden">
+          <div class="fbHead js-fb-head"></div>
+          <div class="fbAnswer js-fb-answer hidden"></div>
+          <div class="fbExp js-fb-exp"></div>
+          <div class="fbPoint js-fb-point hidden"></div>
+          <div class="fbRef js-fb-ref"></div>
+          <div class="fbOfficial js-fb-official hidden"></div>
+        </div>
+
+        <div class="selfGrade js-self-grade hidden">
+          <button class="gradeBtn good js-grade-good" type="button">알았음</button>
+          <button class="gradeBtn again js-grade-again" type="button">헷갈림</button>
+        </div>
+      </article>
+
+      <div class="lockTools">
+        <button id="btnFav" class="toolBtn" type="button">☆ 복습함</button>
+        <button id="btnSpeak" class="toolBtn" type="button">🔊 읽어주기</button>
+        <button id="btnGoWrong" class="toolBtn" type="button">✗ 오답 노트</button>
+      </div>
+
+      <div id="swipeHint" class="swipeHint">← 카드를 밀거나 아래 잠금을 풀면 다음 문제</div>
+      <button id="unlockBar" class="unlockBar locked" type="button" aria-label="밀어서 잠금 해제하고 다음 문제">
+        <span id="unlockKnob" class="unlockKnob">🔒</span>
+        <span id="unlockText" class="unlockText">답을 고르면 잠금이 풀려요</span>
+      </button>
+    </main>
+  </section>
+
+  <!-- ============================ 화면 2: 복습 · 문제은행 ============================ -->
+  <section id="scrReview" class="screen" aria-label="복습 문제은행">
+    <header class="scrHead">
+      <h2>📚 복습 · 문제은행</h2>
+      <div id="bankCount" class="bankCount">총 0문항</div>
+    </header>
+    <div class="reviewBody">
+      <div class="searchRow">
+        <input id="searchInput" type="search" autocomplete="off" placeholder="🔍 키워드 검색 (예: 벌타, 티샷, 낙상)" aria-label="키워드 검색">
+        <button id="btnSearchClear" class="ghostBtn small" type="button">지우기</button>
+      </div>
+
+      <div class="chipRow" id="typeChips" role="tablist" aria-label="유형 필터">
+        <button class="chip active" type="button" data-type="all">전체</button>
+        <button class="chip" type="button" data-type="ox">OX <span id="cntOx">0</span></button>
+        <button class="chip" type="button" data-type="short">단답 <span id="cntShort">0</span></button>
+        <button class="chip" type="button" data-type="oral">구술 · 면접 <span id="cntOral">0</span></button>
+      </div>
+
+      <div class="chipRow" id="trackChips" role="tablist" aria-label="분야(트랙) 필터">
+        <button class="chip active" type="button" data-track="all">전체 분야</button>
+        <button class="chip" type="button" data-track="p2">파크골프 지도사 2급</button>
+        <button class="chip" type="button" data-track="p1">파크골프 지도사 1급</button>
+        <button class="chip" type="button" data-track="judge">파크골프 심판</button>
+        <button class="chip" type="button" data-track="life">생활스포츠지도사 2급</button>
+        <button class="chip" type="button" data-track="senior">노인스포츠지도사</button>
+        <button class="chip" type="button" data-track="youth">유소년스포츠지도사</button>
+      </div>
+
+      <div class="chipRow" id="modeChips" role="tablist" aria-label="목록 모드">
+        <button class="chip active" type="button" data-mode="all">전체 문제</button>
+        <button class="chip" type="button" data-mode="wrong">오답 노트 <span id="cntWrong">0</span></button>
+        <button class="chip" type="button" data-mode="fav">즐겨찾기 <span id="cntFav">0</span></button>
+      </div>
+
+      <div class="statsCard">
+        <div class="statLine"><span>정답률</span><strong id="stAcc">0%</strong></div>
+        <div class="bar"><i id="stAccBar"></i></div>
+        <div class="statLine"><span>완료율</span><strong id="stDone">0%</strong></div>
+        <div class="bar"><i id="stDoneBar"></i></div>
+        <div id="stNumbers" class="statMini">0문제 풀이 · 0 / 0 완료</div>
+      </div>
+
+      <div class="practiceRow">
+        <button id="btnStartWrongPractice" class="ghostBtn gold" type="button">▶ 오답 노트 다시 풀기 (0)</button>
+        <button id="btnStartFavPractice" class="ghostBtn" type="button">▶ 즐겨찾기 복습 (0)</button>
+      </div>
+
+      <button id="btnTimeAttack" class="timeAttackBtn" type="button">⚡ 60초 OX 타임어택 <span id="taBest">최고 0점</span></button>
+
+      <div id="searchInfo" class="searchInfo"></div>
+      <div id="bankList" class="bankList"></div>
+      <button id="btnLoadMore" class="ghostBtn wide hidden" type="button">더 보기</button>
+    </div>
+  </section>
+
+  <!-- ============================ 화면 3: 알림 · 설정 ============================ -->
+  <section id="scrSettings" class="screen" aria-label="알림 설정">
+    <header class="scrHead">
+      <h2>⏰ 알림 · 설정</h2>
+    </header>
+    <div class="settingsBody">
+
+      <div class="setGroup">
+        <div class="setTitle">🎯 하루 퀴즈 목표</div>
+        <div class="setDesc">잠금 퀴즈 화면에서 하루에 풀 문제 수예요. <span id="settingsTrackName">전체 분야</span> 기준으로 매일 새 문제를 뽑아요.</div>
+        <div class="seg" id="goalSeg" role="group" aria-label="하루 퀴즈 목표">
+          <button type="button" data-goal="5">5문제</button>
+          <button type="button" data-goal="10">10문제</button>
+          <button type="button" data-goal="20">20문제</button>
+          <button type="button" data-goal="30">30문제</button>
+        </div>
+      </div>
+
+      <div class="setGroup">
+        <div class="setTitle">🔔 잠금 퀴즈 알림 시간 <span class="badge src">최대 3개</span></div>
+        <div class="setDesc">정해진 시간에 "오늘의 1문제" 알림이 울려요. 알림을 탭하면 잠금 퀴즈 화면이 바로 열려요.</div>
+        <div class="timeRow">
+          <button id="timeToggle1" class="toggle" type="button" role="switch" aria-checked="false" aria-label="1번째 알림 켜기"><span></span></button>
+          <label class="tLabel" for="timeInput1">아침 알림</label>
+          <input id="timeInput1" type="time" value="08:00">
+        </div>
+        <div class="timeRow">
+          <button id="timeToggle2" class="toggle" type="button" role="switch" aria-checked="false" aria-label="2번째 알림 켜기"><span></span></button>
+          <label class="tLabel" for="timeInput2">점심 알림</label>
+          <input id="timeInput2" type="time" value="12:30">
+        </div>
+        <div class="timeRow">
+          <button id="timeToggle3" class="toggle" type="button" role="switch" aria-checked="false" aria-label="3번째 알림 켜기"><span></span></button>
+          <label class="tLabel" for="timeInput3">저녁 알림</label>
+          <input id="timeInput3" type="time" value="20:30">
+        </div>
+        <button id="btnApplyNotif" class="primaryBtn" type="button">⏰ 알림 예약 적용</button>
+        <div id="notifStatus" class="notifStatus">아직 예약된 알림이 없어요.</div>
+      </div>
+
+      <div class="setGroup">
+        <div class="setTitle">🌙 화면 테마</div>
+        <div class="setDesc">야간 다크는 OLED 잠금화면 느낌으로 눈이 편해요. 라이트는 KHS_LAB 에메랄드·크림 테마예요.</div>
+        <div class="seg" id="themeSeg" role="group" aria-label="화면 테마">
+          <button id="btnThemeDark" type="button" data-theme="dark">🌙 야간 다크</button>
+          <button id="btnThemeLight" type="button" data-theme="light">🌿 에메랄드·크림</button>
+        </div>
+      </div>
+
+      <div class="setGroup">
+        <div class="setTitle">🔤 글자 크기</div>
+        <div class="setDesc">어르신도 편하게 볼 수 있도록 세 단계로 조절할 수 있어요.</div>
+        <div class="seg" id="fontSeg" role="group" aria-label="글자 크기">
+          <button type="button" data-font="normal">보통</button>
+          <button type="button" data-font="large">크게</button>
+          <button type="button" data-font="xlarge">아주 크게</button>
+        </div>
+      </div>
+
+      <div class="setGroup">
+        <div class="setTitle">🎓 국가자격증 공식 기출 · 일정 확인</div>
+        <div class="setDesc">생활스포츠지도사 2급 · 노인스포츠지도사 · 유소년스포츠지도사는 국민체육진흥공단 스포츠지도사 홈페이지에서 공식 기출·일정을 확인하세요. 앱의 국가자격 연습 문항은 <b>자체 핵심 연습 · 저작권 준수</b> 문항이며 공단 기출 원문이 아니에요.</div>
+        <a class="linkBtn" href="https://sqms.kspo.or.kr/main/main.kspo" target="_blank" rel="noopener noreferrer">
+          <span>스포츠지도사 공식 홈페이지 (sqms.kspo.or.kr)<small>공지·기출 다운로드·원서접수</small></span><span class="arrow">↗</span>
+        </a>
+        <a class="linkBtn" href="https://sqms.kspo.or.kr/info/licenseInfo.kspo" target="_blank" rel="noopener noreferrer">
+          <span>자격제도 안내 (과목 · 합격기준)<small>종목별 실기·구술 주관단체 안내</small></span><span class="arrow">↗</span>
+        </a>
+        <a class="linkBtn" href="https://sqms.kspo.or.kr/info/schedPlan.kspo" target="_blank" rel="noopener noreferrer">
+          <span>연간 일정 계획 (원서접수 · 시험일)<small>생활 1·2급, 노인, 유소년 스포츠지도사</small></span><span class="arrow">↗</span>
+        </a>
+      </div>
+
+      <div class="setGroup">
+        <div class="setTitle">📊 내 학습 기록 JSON 백업 · 복원</div>
+        <div class="setDesc">정답률·완료율·오답 노트·즐겨찾기·연속 학습일·타임어택 최고 기록을 파일로 내보내고 다시 불러올 수 있어요.</div>
+        <div class="rowBtns">
+          <button id="btnExport" class="ghostBtn gold" type="button">⬇ 백업 내보내기</button>
+          <button id="btnImport" class="ghostBtn" type="button">⬆ 파일 불러오기</button>
+        </div>
+        <div class="rowBtns">
+          <button id="btnPasteImport" class="ghostBtn" type="button">📋 붙여넣기로 복원</button>
+        </div>
+        <input id="fileImport" class="hidden" type="file" accept="application/json,.json">
+        <div id="backupStatus" class="backupStatus">아직 백업 기록이 없어요.</div>
+      </div>
+
+      <div class="setGroup">
+        <div class="setTitle">💬 문의</div>
+        <div class="setDesc">오류 제보·문항 제안은 아래 메일로 보내 주세요.</div>
+        <a class="linkBtn" href="mailto:khslab@naver.com">
+          <span>khslab@naver.com<small>국민건강안전연구소 KHS_LAB</small></span><span class="arrow">✉</span>
+        </a>
+        <div class="rowBtns">
+          <button id="btnCopyEmail" class="ghostBtn" type="button">📋 이메일 복사</button>
+        </div>
+      </div>
+
+      <div class="footNote">
+        🔒 파크골프 자격증 잠금퀴즈 v1.0.0 · 100% 오프라인<br>
+        파크골프 문항은 대한파크골프협회 공개 규정·공개 자료와 KHS_LAB 안전교실 원칙을 바탕으로 한 학습용 문제예요.<br>
+        국가자격증 트랙은 공단 기출이 아닌 <b>자체 핵심 연습</b> 문항이며, 공식 기출은 위 링크에서 확인하세요.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 하단 탭바 ============================ -->
+  <nav id="tabbar" class="tabbar" aria-label="주요 화면">
+    <button class="tabBtn active" type="button" data-tab="lock"><span>🔒</span><em>잠금 퀴즈</em></button>
+    <button class="tabBtn" type="button" data-tab="review"><span>📚</span><em>복습 · 문제은행</em></button>
+    <button class="tabBtn" type="button" data-tab="settings"><span>⏰</span><em>알림 · 설정</em></button>
+  </nav>
+</div>
+
+<!-- ============================ 오버레이: 분야 선택 시트 ============================ -->
+<div id="sheetTrack" class="overlay hidden" role="dialog" aria-modal="true" aria-label="잠금 퀴즈 분야 선택">
+  <div class="sheet">
+    <div class="sheetHead">
+      <h3>🔒 잠금 퀴즈 분야 선택</h3>
+      <button id="sheetClose" class="xBtn" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="setDesc" style="margin-bottom:8px">고른 분야에서 매일 새 문제를 뽑아요. 국가자격증 트랙은 <b>자체 핵심 연습 · 저작권 준수</b> 문항이에요.</div>
+    <div id="sheetTrackList"></div>
+  </div>
+</div>
+
+<!-- ============================ 오버레이: 연습(복습) 플레이어 ============================ -->
+<div id="modalPractice" class="overlay center hidden" role="dialog" aria-modal="true" aria-label="문제 풀기">
+  <div class="modal">
+    <div class="modalHead">
+      <h3 id="practiceTitle">복습 연습</h3>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span id="practiceProg" class="practiceProg">1 / 1</span>
+        <button id="btnPracticeClose" class="xBtn" type="button" aria-label="닫기">✕</button>
+      </div>
+    </div>
+
+    <div id="practiceBody">
+      <article id="practiceCard" class="qCard practiceCard">
+        <div class="qBadges">
+          <span class="badge js-type-badge type-ox">OX</span>
+          <span class="badge cat js-cat-badge">경기규칙</span>
+          <span class="badge src js-src-badge hidden">자체 핵심 연습 · 저작권 준수</span>
+          <span class="badge num js-num-badge">1 / 1</span>
+        </div>
+        <div class="qText js-qtext"></div>
+        <div class="answerArea js-ox-area">
+          <div class="oxArea">
+            <button class="oxBtn ox js-ox-o" type="button" aria-label="O 맞음">O</button>
+            <button class="oxBtn xx js-ox-x" type="button" aria-label="X 틀림">X</button>
+          </div>
+        </div>
+        <div class="answerArea js-short-area hidden">
+          <input class="shortInput js-short-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="정답을 입력하세요" aria-label="단답형 정답 입력">
+          <button class="primaryBtn js-short-check" type="button">정답 확인</button>
+          <div class="autoHint js-short-hint hidden"></div>
+        </div>
+        <div class="answerArea js-oral-area hidden">
+          <div class="oralTimerRow">
+            <button class="ghostBtn gold js-oral-timer" type="button">⏱ 생각 시간 30초</button>
+            <span class="timerTxt js-oral-timer-txt"></span>
+          </div>
+          <button class="primaryBtn js-show-oral" type="button">모범 답안 · 핵심 키워드 보기</button>
+        </div>
+        <div class="feedback js-feedback hidden">
+          <div class="fbHead js-fb-head"></div>
+          <div class="fbAnswer js-fb-answer hidden"></div>
+          <div class="fbExp js-fb-exp"></div>
+          <div class="fbPoint js-fb-point hidden"></div>
+          <div class="fbRef js-fb-ref"></div>
+          <div class="fbOfficial js-fb-official hidden"></div>
+        </div>
+        <div class="selfGrade js-self-grade hidden">
+          <button class="gradeBtn good js-grade-good" type="button">알았음</button>
+          <button class="gradeBtn again js-grade-again" type="button">헷갈림</button>
+        </div>
+      </article>
+      <div class="practiceFooter">
+        <button id="btnPracticeFav" class="ghostBtn" type="button">☆ 복습함</button>
+        <button id="btnPracticeNext" class="primaryBtn" type="button">다음 문제 →</button>
+      </div>
+    </div>
+
+    <div id="practiceSummary" class="practiceSummary hidden">
+      <div class="psIcon">🎉</div>
+      <div id="practiceSummaryTxt" class="psTxt">복습 완료!</div>
+      <div id="practiceSummarySub" class="psSub"></div>
+      <div class="practiceFooter" style="justify-content:center">
+        <button id="btnPracticeSummaryClose" class="primaryBtn" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ 오버레이: 60초 OX 타임어택 ============================ -->
+<div id="modalTA" class="overlay center hidden" role="dialog" aria-modal="true" aria-label="60초 OX 타임어택">
+  <div class="modal">
+    <div class="modalHead">
+      <h3>⚡ 60초 OX 타임어택</h3>
+      <button id="btnTAClose" class="xBtn" type="button" aria-label="닫기">✕</button>
+    </div>
+
+    <div id="taStartPanel">
+      <div class="taRules">
+        ⏱ <b>60초</b> 동안 OX 문제를 최대한 많이 맞혀 보세요.<br>
+        ✅ 정답 <b>+10점</b> · 연속 정답 콤보 보너스 최대 <b>+20점</b><br>
+        ❌ 틀리면 콤보가 0으로 돌아가요.<br>
+        🏆 최고 기록은 기기에 저장돼요.
+      </div>
+      <div id="taPoolInfo" class="taPoolInfo"></div>
+      <div id="taBestIn" class="taPoolInfo" style="color:var(--gold);font-weight:800">최고 기록 0점</div>
+      <button id="btnTAStart" class="primaryBtn" type="button">⚡ 시작하기</button>
+    </div>
+
+    <div id="taGame" class="hidden">
+      <div class="taTop">
+        <div class="taTime" id="taTime">60</div>
+        <button id="btnTAEnd" class="ghostBtn small" type="button">그만하기</button>
+      </div>
+      <div class="taStatRow">
+        <div class="taStat"><span>점수</span><strong id="taScore">0</strong></div>
+        <div class="taStat"><span>콤보</span><strong id="taCombo">0</strong></div>
+        <div class="taStat"><span>정답</span><strong id="taCorrect">0</strong></div>
+      </div>
+      <div class="taQ" id="taQ"></div>
+      <div class="taOx">
+        <button id="taO" class="taO" type="button">O</button>
+        <button id="taX" class="taX" type="button">X</button>
+      </div>
+      <div id="taFeedback" class="taFeedback"></div>
+    </div>
+
+    <div id="taResult" class="taResult hidden">
+      <div class="psIcon">🏁</div>
+      <div id="taResultScore" class="trScore">0점</div>
+      <div id="taResultTxt" class="trTxt"></div>
+      <div id="taResultBest" class="trBest"></div>
+      <div class="rowBtns">
+        <button id="btnTARetry" class="primaryBtn" type="button">다시 도전</button>
+        <button id="btnTAFinish" class="ghostBtn" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ 오버레이: 붙여넣기 복원 ============================ -->
+<div id="modalPaste" class="overlay center hidden" role="dialog" aria-modal="true" aria-label="백업 붙여넣기로 복원">
+  <div class="modal">
+    <div class="modalHead">
+      <h3>📋 백업 JSON 붙여넣기</h3>
+      <button id="btnClosePaste" class="xBtn" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="overlayText">내보낸 백업 JSON 전체를 아래에 붙여넣고 "복원하기"를 눌러 주세요.</div>
+    <textarea id="pasteArea" class="pasteArea" placeholder='{"app":"parkgolf-lockquiz", ...}' aria-label="백업 JSON 붙여넣기"></textarea>
+    <div class="rowBtns">
+      <button id="btnDoPasteImport" class="primaryBtn" type="button">복원하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ 오버레이: JSON 복사창 (3단 폴백) ============================ -->
+<div id="modalCopy" class="overlay center hidden" role="dialog" aria-modal="true" aria-label="백업 JSON 복사">
+  <div class="modal">
+    <div class="modalHead">
+      <h3>📋 내 학습 기록 JSON</h3>
+      <button id="btnCloseCopy" class="xBtn" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="overlayText">파일 저장이 막힌 환경이에요. 아래 내용을 복사해서 메모·메일 등에 보관한 뒤, "붙여넣기로 복원"으로 되돌릴 수 있어요.</div>
+    <textarea id="copyOut" class="copyArea" readonly aria-label="백업 JSON 내용"></textarea>
+    <div class="rowBtns">
+      <button id="btnCopyOut" class="primaryBtn" type="button">전체 복사</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<script id="bankData" type="application/json">/*__BANK_JSON__*/</script>
+<script>
+/*__APP_JS__*/
+</script>
+</body>
+</html>
