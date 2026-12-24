@@ -88,25 +88,32 @@ function answerLockWrong(p) {
   ok(!!W.PGLQ, 'PGLQ 앱 API 노출');
   eq(D.documentElement.getAttribute('data-app-ready'), '1', '앱 초기화 완료');
   eq(p.errors.length, 0, '초기 로드 JS 오류 0건 ' + JSON.stringify(p.errors));
-  eq(W.PGLQ.version, '4.0.0', 'APP_VERSION 4.0.0');
+  eq(W.PGLQ.version, '4.1.0', 'APP_VERSION 4.1.0');
 
-  /* ---------- 1. 1,037문항 전수 무결성 + 출처 정리 + v4 과목 개편 ---------- */
-  console.log('== 1. 문항 데이터 무결성 (v4) ==');
+  /* ---------- 1. 2,057문항 전수 무결성 + 출처 정리 + v4.1 4지선다 통합 ---------- */
+  console.log('== 1. 문항 데이터 무결성 (v4.1) ==');
   const I = W.PGLQ._internals;
   const ITEMS = I.ITEMS, BY_ID = I.BY_ID, COUNTS = I.ITEM_COUNTS;
-  eq(ITEMS.length, 1037, '전체 문항 1037 = 파크골프 814 + 필기 180 + 구술·실기 연습 43');
+  eq(ITEMS.length, 2057, '전체 문항 2057 = 파크골프 1,114(기존 814 + 4지선다 300) + 필기 900 + 구술·실기 연습 43');
   eq(COUNTS.ox, 312, 'OX 312 (파크 294 + 연습 18)');
   eq(COUNTS.short, 300, '단답 300 (파크 285 + 연습 15)');
   eq(COUNTS.oral, 245, '구술·면접 245 (파크 235 + 연습 10)');
-  eq(COUNTS.mc, 180, '4지선다 180 (신규 필기 9과목)');
-  eq(COUNTS.park, 814, '파크골프 814 보존');
-  eq(COUNTS.written, 180, '생체·노인·유소년 필기 180');
+  eq(COUNTS.mc, 1200, '4지선다 1200 = 파크골프 300 + 필기 900');
+  eq(COUNTS.park, 814, '파크골프 기존 814 보존');
+  eq(COUNTS.parkMc, 300, '파크골프 4지선다 300');
+  eq(COUNTS.parkTotal, 1114, '파크골프 전체 1,114 (814 + 300)');
+  eq(COUNTS.written, 900, '생체·노인·유소년 필기 900');
   eq(COUNTS.practice, 43, '국가자격 구술·실기 연습 43');
-  eq(new Set(ITEMS.map(x => x.id)).size, 1037, 'id 1037개 고유');
-  let badField = 0, natBad = 0, mcBad = 0;
-  const trCount = {};
+  eq(new Set(ITEMS.map(x => x.id)).size, 2057, 'id 2057개 고유');
+  eq(COUNTS.parkCore, 66, '파크골프 4지선다 핵심 빈출(core) 66');
+  eq(COUNTS.writtenCore, 342, '필기 핵심 빈출(core) 342');
+  let badField = 0, natBad = 0, mcBad = 0, pmBad = 0, priBad = 0;
+  const trCount = {}, priCount = {};
+  const WSRC = '체육지도자 필기 핵심 개념 · 자체 제작 4지선다';
+  const PSRC = '대한파크골프협회 공식 규정·지침 기반 · 자체 제작 4지선다';
   ITEMS.forEach(it => {
     trCount[it.tr] = (trCount[it.tr] || 0) + 1;
+    if (it.priority) priCount[it.priority] = (priCount[it.priority] || 0) + 1;
     if (!it.q || !it.cat || !it.ref || !it.tr) badField++;
     if (it.type === 'ox' && (typeof it.a !== 'boolean' || !it.exp)) badField++;
     if (it.type === 'short' && (!it.accept || !it.accept.length || !it.answer || !it.exp)) badField++;
@@ -115,43 +122,69 @@ function answerLockWrong(p) {
       if (!Array.isArray(it.choices) || it.choices.length !== 4 || new Set(it.choices).size !== 4) mcBad++;
       if (!Number.isInteger(it.ans) || it.ans < 0 || it.ans > 3) mcBad++;
       if (!it.exp || !it.subject || it.cat !== it.subject) mcBad++;
-      if (it.src !== '체육지도자 필기 핵심 개념 · 자체 제작 4지선다') mcBad++;
-      if (!it.isWritten || it.isNat || it.isPark) mcBad++;
+      if (['core', 'high', 'deep'].indexOf(it.priority) < 0) priBad++;
+      if (it.isWritten) {
+        if (it.src !== WSRC) mcBad++;
+        if (it.isNat || it.isPark || it.isParkMC) mcBad++;
+      } else if (it.isParkMC) {
+        if (it.src !== PSRC) pmBad++;
+        if (it.isWritten || it.isNat || it.isPark) pmBad++;
+        if (['basic', 'adv', 'coach', 'judge'].indexOf(it.tr) < 0) pmBad++;
+      } else { mcBad++; pmBad++; }
     }
+    if (it.priority && it.type !== 'mc') priBad++;
     if (it.isNat) { if (it.src !== '자체 핵심 연습 · 저작권 준수' || !/^https:\/\/sqms\.kspo\.or\.kr/.test(it.official || '')) natBad++; }
   });
-  eq(badField, 0, '1037문항 필수 필드 누락 0');
-  eq(mcBad, 0, '필기 4지선다 180문항 필드·보기 4개·정답 인덱스·자체 제작 src 정합');
+  eq(badField, 0, '2057문항 필수 필드 누락 0');
+  eq(mcBad, 0, '필기 4지선다 900문항 필드·보기 4개·정답 인덱스·자체 제작 src·priority 정합');
+  eq(pmBad, 0, '파크골프 4지선다 300문항 필드·보기 4개·정답 인덱스·공식 규정 src·트랙·priority 정합');
+  eq(priBad, 0, 'priority 는 4지선다 1,200문항에만 존재 (core/high/deep)');
+  eq(JSON.stringify(priCount), JSON.stringify({ core: 408, high: 514, deep: 278 }), 'priority 합계 core 408 · high 514 · deep 278');
   const natItems = ITEMS.filter(x => x.isNat);
   eq(natItems.length, 43, '국가자격 구술·실기 연습 43문항');
   eq(natBad, 0, '국가자격 연습 43문항 배지 + sqms.kspo.or.kr 공식 링크');
-  // 파크골프 정직한 트랙 분포: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294
+  // 파크골프 기존 814 보존: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294
   const parkItems = ITEMS.filter(x => x.isPark);
-  eq(parkItems.length, 814, '파크골프 814문항');
+  eq(parkItems.length, 814, '파크골프 기존 814문항');
   const ptr = {};
   parkItems.forEach(x => { ptr[x.tr] = (ptr[x.tr] || 0) + 1; });
-  eq([ptr.basic, ptr.adv, ptr.coach, ptr.judge].join(','), '148,150,222,294', '파크골프 트랙: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294');
+  eq([ptr.basic, ptr.adv, ptr.coach, ptr.judge].join(','), '148,150,222,294', '파크골프 기존 트랙: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294');
   eq(parkItems.filter(x => x.type === 'oral').length, 235, '파크구술 전용 필터 대상 235문항');
-  eq(parkItems.every(x => x.cat === '경기규칙' || x.cat === '지도자' || x.cat === '심판'), true, '파크골프 cat 은 경기규칙·지도자·심판만');
+  eq(parkItems.every(x => x.cat === '경기규칙' || x.cat === '지도자' || x.cat === '심판'), true, '파크골프 기존 cat 은 경기규칙·지도자·심판만');
   ok(!parkItems.some(x => x.tr === 'p1' || x.tr === 'p2'), '억지 라벨 p1/p2 제거');
-  // 생체 필기 9과목 × 20
+  // 파크골프 공식 규정 기반 4지선다 300 (기초 규칙·심화 규칙·판정·지도자·심판 각 75)
+  const parkMc = ITEMS.filter(x => x.isParkMC);
+  eq(parkMc.length, 300, '파크골프 4지선다 300문항');
+  eq(parkMc.every(x => x.type === 'mc' && x.grp === 'parkmc'), true, '파크골프 4지선다 type=mc · grp=parkmc');
+  const pmtr = {}, pmsub = {};
+  parkMc.forEach(x => { pmtr[x.tr] = (pmtr[x.tr] || 0) + 1; pmsub[x.subject] = (pmsub[x.subject] || 0) + 1; });
+  eq([pmtr.basic, pmtr.adv, pmtr.coach, pmtr.judge].join(','), '75,75,75,75', '파크골프 4지선다 트랙 각 75');
+  eq(JSON.stringify(pmsub), JSON.stringify({ '기초 규칙': 75, '심화 규칙·판정': 75, '지도자': 75, '심판': 75 }), '파크골프 4지선다 과목 각 75');
+  eq(parkMc.filter(x => x.priority === 'core').length, 66, '파크골프 4지선다 core 66');
+  eq(parkMc.filter(x => x.priority === 'high').length, 136, '파크골프 4지선다 high 136');
+  eq(parkMc.filter(x => x.priority === 'deep').length, 98, '파크골프 4지선다 deep 98');
+  eq(parkMc.every(x => x.id.indexOf('pg-mc-') === 0), true, '파크골프 4지선다 id pg-mc-*');
+  const pmAns = [0, 1, 2, 3].map(i => parkMc.filter(x => x.ans === i).length);
+  eq(pmAns.join(','), '76,76,76,72', '파크골프 4지선다 정답 위치 균형 76/76/76/72');
+  // 생체 필기 9과목 × 100
   const written = ITEMS.filter(x => x.isWritten);
-  const wsub = {}, wtr = {};
-  written.forEach(x => { wsub[x.subject] = (wsub[x.subject] || 0) + 1; wtr[x.tr] = (wtr[x.tr] || 0) + 1; });
+  const wsub = {}, wtr = {}, wpri = {};
+  written.forEach(x => { wsub[x.subject] = (wsub[x.subject] || 0) + 1; wtr[x.tr] = (wtr[x.tr] || 0) + 1; wpri[x.priority] = (wpri[x.priority] || 0) + 1; });
   const WSUB = ['스포츠교육학', '한국체육사', '운동역학', '운동생리학', '스포츠사회학', '스포츠심리학', '스포츠윤리', '노인체육론', '유아체육론'];
   eq(Object.keys(wsub).length, 9, '필기 과목 9개');
-  ok(WSUB.every(s => wsub[s] === 20), '9과목 × 20문항 = 180');
-  eq(wtr.life, 140, '공통 7과목 140 (life)');
-  eq(wtr.senior, 20, '노인체육론 20 (senior)');
-  eq(wtr.youth, 20, '유아체육론 20 (youth)');
+  ok(WSUB.every(s => wsub[s] === 100), '9과목 × 100문항 = 900');
+  eq(wtr.life, 700, '공통 7과목 700 (life)');
+  eq(wtr.senior, 100, '노인체육론 100 (senior)');
+  eq(wtr.youth, 100, '유아체육론 100 (youth)');
+  eq(JSON.stringify(wpri), JSON.stringify({ core: 342, high: 378, deep: 180 }), '필기 priority core 342 · high 378 · deep 180');
   eq(written.filter(x => x.subject === '노인체육론').every(x => x.tr === 'senior'), true, '노인체육론 track=senior');
   eq(written.filter(x => x.subject === '유아체육론').every(x => x.tr === 'youth'), true, '유아체육론 track=youth');
-  eq(written.every(x => x.q.length > 10 && x.exp.length > 10 && x.ref.length > 0), true, '필기 180문항 질문·해설·근거 모두 충분');
+  eq(written.every(x => x.q.length > 10 && x.exp.length > 10 && x.ref.length > 0), true, '필기 900문항 질문·해설·근거 모두 충분');
   const ansDist = [0, 1, 2, 3].map(i => written.filter(x => x.ans === i).length);
-  ok(ansDist.every(n => n >= 30), '정답 위치 균형 ' + JSON.stringify(ansDist));
-  // 트랙 전체 분포
-  const expectTr = { basic: 148, adv: 150, coach: 222, judge: 294, life: 154, senior: 35, youth: 34 };
-  ok(Object.keys(expectTr).every(k => trCount[k] === expectTr[k]), '트랙 분포 basic 148·adv 150·coach 222·judge 294·life 154·senior 35·youth 34 → ' + JSON.stringify(trCount));
+  eq(ansDist.join(','), '225,225,225,225', '필기 정답 위치 균형 225/225/225/225');
+  // 트랙 전체 분포 (파크골프 4지선다가 basic/adv/coach/judge 에 75씩 합산)
+  const expectTr = { basic: 223, adv: 225, coach: 297, judge: 369, life: 714, senior: 115, youth: 114 };
+  ok(Object.keys(expectTr).every(k => trCount[k] === expectTr[k]), '트랙 분포 basic 223·adv 225·coach 297·judge 369·life 714·senior 115·youth 114 → ' + JSON.stringify(trCount));
   // 출처 정리: 금지 키워드 잔존 0
   const SOURCE_KEYS = ['q', 'a', 'exp', 'point', 'ref', 'src', 'source', 'basis', 'subject', 'choices'];
   const BANNED_TERMS = ['khs_lab', 'khs', '국민건강안전연구소', '스포츠안전재단', '안전교실', 'ep.'];
@@ -160,6 +193,8 @@ function answerLockWrong(p) {
     return vals.some(s => typeof s === 'string' && BANNED_TERMS.some(w => s.toLowerCase().indexOf(w) >= 0));
   }));
   eq(bannedHits.length, 0, '금지 출처 키워드 잔존 문항 0건' + (bannedHits.length ? ' → ' + bannedHits.slice(0, 3).map(x => x.id).join(',') : ''));
+  const giHits = ITEMS.filter(it => ['q', 'a', 'exp', 'point', 'ref', 'answer'].some(k => typeof it[k] === 'string' && it[k].indexOf('기출') >= 0));
+  eq(giHits.length, 0, '문항 본문에 기출 원문 주장 표현 0건');
   ok(!BY_ID['nlife-or4'] && !BY_ID['nyouth-or4'], 'KHS_LAB 근거 2문항(nlife-or4·nyouth-or4) 삭제 확인');
   ok(!BY_ID['ox85'] && !BY_ID['sh273'] && !BY_ID['or230'], '출처 정리로 삭제된 기존 문항(ox85·sh273·or230 등) 미포함');
   ok(!BY_ID['ox219'] && !BY_ID['ox231'] && !BY_ID['ox254'] && !BY_ID['sh205'] && !BY_ID['sh206'] && !BY_ID['sh244'] && !BY_ID['or124'] && !BY_ID['or184'], '2026 팩트체크 삭제 8문항 미포함');
@@ -170,13 +205,15 @@ function answerLockWrong(p) {
   ok(BY_ID['ox165'].exp.indexOf('상충') >= 0 && BY_ID['ox204'].exp.indexOf('상충') >= 0, '마크 불응 상충(2벌타 vs 매너위반) 해설 병기');
   ok(BY_ID['ox263'].exp.indexOf('220mm') >= 0 && BY_ID['sh250'].exp.indexOf('220mm') >= 0, '홀컵 외경 210/220mm 상충 해설 병기');
   ok(BY_ID['or57'].a.indexOf('공 교체') < 0 || BY_ID['or57'].a.indexOf('공 교체는') >= 0, 'or57 공 교체 제외 정리');
-  // 원본 JSON과 100% 동일성 확인 (cert_bank_900.json 814 + national_tracks.json 43 + written_bank.json 180)
+  // 원본 JSON과 100% 동일성 확인 (cert 814 + national 43 + written 900 + parkgolf MC 300)
   const cert = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'cert_bank_900.json'), 'utf8'));
   const nat = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'national_tracks.json'), 'utf8'));
   const wbank = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'written_bank.json'), 'utf8'));
+  const pmcRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'parkgolf_mc_300.json'), 'utf8'));
   eq(['ox', 'short', 'oral'].reduce((n, tp) => n + cert[tp].length, 0), 814, 'cert_bank_900.json 814문항 (출처 정리·2026 공식규정 반영 후)');
   eq(['life', 'senior', 'youth'].reduce((n, tr) => n + nat[tr].length, 0), 43, 'national_tracks.json 43문항');
-  eq(wbank.items.length, 180, 'written_bank.json 180문항');
+  eq(wbank.items.length, 900, 'written_bank.json 900문항');
+  eq(pmcRaw.length, 300, 'parkgolf_mc_300.json 300문항');
   let certMissing = 0, same = 0, total = 0;
   ['ox', 'short', 'oral'].forEach(tp => cert[tp].forEach(x => {
     total++; const a = BY_ID[x.id];
@@ -189,10 +226,20 @@ function answerLockWrong(p) {
   wbank.items.forEach(x => {
     const a = BY_ID[x.id];
     if (!a) { wMissing++; return; }
-    if (a.q === x.q && JSON.stringify(a.choices) === JSON.stringify(x.choices) && a.ans === x.ans && a.exp === x.exp && a.subject === x.subject && a.tr === x.tr) wSame++;
+    if (a.q === x.q && JSON.stringify(a.choices) === JSON.stringify(x.choices) && a.ans === x.ans && a.exp === x.exp && a.subject === x.subject && a.tr === x.tr && a.priority === x.priority && a.ref === x.ref) wSame++;
   });
-  eq(wMissing, 0, 'written_bank.json 180문항 전부 앱에 반영');
-  eq(wSame, 180, '필기 180문항 내용 100% 동일 (질문·보기·정답·해설)');
+  eq(wMissing, 0, 'written_bank.json 900문항 전부 앱에 반영');
+  eq(wSame, 900, '필기 900문항 내용 100% 동일 (질문·보기·정답·해설·priority)');
+  const legacy = wbank.items.filter(x => /^w-[a-z]+-(0[1-9]|1[0-9]|20)$/.test(x.id));
+  eq(legacy.length, 180, 'v4.0 필기 180문항(w-*-01~20) 원문 그대로 포함');
+  let pmMissing = 0, pmSame = 0;
+  pmcRaw.forEach(x => {
+    const a = BY_ID[x.id];
+    if (!a) { pmMissing++; return; }
+    if (a.q === x.q && JSON.stringify(a.choices) === JSON.stringify(x.choices) && a.ans === x.ans && a.exp === x.exp && a.ref === x.ref && a.subject === x.subject && a.src === x.src && a.priority === x.priority) pmSame++;
+  });
+  eq(pmMissing, 0, 'parkgolf_mc_300.json 300문항 전부 앱에 반영');
+  eq(pmSame, 300, '파크골프 4지선다 300문항 내용 100% 동일 (질문·보기·정답·해설·근거·priority)');
 
   /* ---------- 2. 잠금 화면 초기 상태 ---------- */
   console.log('== 2. 잠금 화면 초기 상태 ==');
@@ -240,7 +287,10 @@ function answerLockWrong(p) {
   eq(mcBtns.length, 4, '보기 버튼 4개');
   ok(mcBtns.every((b, i) => b.textContent.indexOf(MC_LETTERS[i]) === 0 && b.textContent.indexOf(mc1.choices[i]) >= 0), '보기 ①~④ 번호·내용 일치');
   eq(txt(p, '#qCard .js-num-badge'), '2 / 10', '문제 번호 2 / 10');
-  eq(txt(p, '#qCard .js-src-badge'), '필기 핵심 4지선다 · 자체 제작', '필기 4지선다 배지');
+  eq(txt(p, '#qCard .js-src-badge'), mc1.isWritten ? '필기 핵심 4지선다 · 자체 제작' : '파크골프 4지선다 · 자체 제작', '4지선다 출처 배지');
+  ok(!q(p, '#qCard .js-pri-badge').classList.contains('hidden'), '4지선다 카드 priority 배지 표시');
+  eq(txt(p, '#qCard .js-pri-badge'), ({ core: '핵심', high: '높음', deep: '심화' })[mc1.priority], 'priority 배지 라벨 핵심/높음/심화');
+  eq(q(p, '#qCard .js-pri-badge').getAttribute('title'), '핵심 빈출 유형 · ' + ({ core: '핵심', high: '높음', deep: '심화' })[mc1.priority], 'priority 배지 title = 핵심 빈출 유형');
   const wrongIdx = (mc1.ans + 1) % 4;
   click(p, '#qCard .js-mc-btn[data-idx="' + wrongIdx + '"]');
   ok(q(p, '#qCard .js-mc-btn[data-idx="' + wrongIdx + '"]').classList.contains('bad'), '오답 선택 보기 빨강(bad) 표시');
@@ -252,9 +302,10 @@ function answerLockWrong(p) {
   includes(txt(p, '#qCard .js-fb-answer'), '정답: ' + MC_LETTERS[mc1.ans] + ' ' + mc1.choices[mc1.ans], '정답 보기 문구 표시');
   eq(txt(p, '#qCard .js-fb-exp'), mc1.exp, '4지선다 해설 표시');
   eq(txt(p, '#qCard .js-fb-ref'), '근거 · ' + mc1.ref, '4지선다 근거 표시');
-  ok(!q(p, '#qCard .js-fb-official').classList.contains('hidden'), '필기 피드백에 자체 제작·공식 기출 안내');
+  ok(!q(p, '#qCard .js-fb-official').classList.contains('hidden'), '4지선다 피드백에 출처 안내');
   includes(q(p, '#qCard .js-fb-official').textContent, '자체 제작 4지선다', '자체 제작 4지선다 문구');
-  includes(q(p, '#qCard .js-fb-official').textContent, 'sqms.kspo.or.kr', '공식 기출 다운로드 링크');
+  if (mc1.isWritten) includes(q(p, '#qCard .js-fb-official').textContent, 'sqms.kspo.or.kr', '공식 기출 다운로드 링크');
+  else includes(q(p, '#qCard .js-fb-official').textContent, '대한파크골프협회', '파크골프 4지선다 공식 규정 안내');
   ok(!q(p, '#qCard .js-fb-speak').classList.contains('hidden'), '4지선다 해설 듣기 버튼 표시');
   eq(S(p).wrong[mc1.id], true, '4지선다 오답 → 오답 노트 저장');
   eq(S(p).hist[mc1.id].w, 1, '4지선다 오답 기록');
@@ -403,13 +454,16 @@ function answerLockWrong(p) {
   console.log('== 7. 파크골프 문제은행 ==');
   click(p, '.tabBtn[data-tab="review"]');
   eq(q(p, '#scrReview').classList.contains('active'), true, '파크골프 문제은행 탭 전환');
-  includes(txt(p, '#bankCount'), '파크골프 814문항 · 파크구술 235', '문제은행 총 814문항·파크구술 235 표기');
+  includes(txt(p, '#bankCount'), '파크골프 1,114문항 (4지선다 300) · 파크구술 235', '문제은행 총 1,114문항(4지선다 300)·파크구술 235 표기');
   includes(txt(p, '#scrReview .honestNote'), '별도 PDF로 공개하지 않으므로', '정직한 안내 문구(협회 1·2급 기출 PDF 미공개)');
   includes(txt(p, '#scrReview .honestNote'), '학습 문제은행', '정직한 안내 문구(공식 규정·지침 학습 문제은행)');
   eq(txt(p, '#cntOx'), '294', '유형 칩 OX 294 (파크골프)');
   eq(txt(p, '#cntShort'), '285', '유형 칩 단답 285 (파크골프)');
   eq(txt(p, '#cntOral'), '235', '유형 칩 구술·면접 235 (파크골프)');
+  eq(txt(p, '#cntMc'), '300', '유형 칩 4지선다 300 (파크골프)');
+  eq(txt(p, '#cntPark'), '1114', '트랙 전체 칩 1,114 (기존 814 + 4지선다 300)');
   includes(txt(p, '#typeChips'), '구술 · 면접', '유형 필터 라벨 "구술 · 면접"');
+  ok(!!q(p, '#typeChips [data-type="mc"]'), '유형 필터에 4지선다 버튼 존재');
   eq(txt(p, '#cntWrong'), '3', '오답 노트 3건(OX 오답 + 4지선다 오답 + 구술 다시 연습)');
   eq(txt(p, '#cntFav'), '1', '즐겨찾기 1건');
   eq(txt(p, '#stAcc'), '40%', '정답률 40% (5문제 중 2정답)');
@@ -419,21 +473,21 @@ function answerLockWrong(p) {
   // 트랙 필터 6종(전체 + 기초 규칙 + 심화 규칙·판정 + 지도자 + 심판 + 파크구술)
   const trackChips = qa(p, '#trackChips .chip');
   eq(trackChips.length, 6, '트랙 필터 6개(전체·기초 규칙·심화 규칙·판정·지도자·심판·파크구술)');
-  ok(trackChips.some(c => c.dataset.track === 'basic' && c.textContent.indexOf('기초 규칙') >= 0 && c.textContent.indexOf('148') >= 0), '트랙 필터 "기초 규칙 148"');
-  ok(trackChips.some(c => c.dataset.track === 'adv' && c.textContent.indexOf('심화 규칙·판정') >= 0 && c.textContent.indexOf('150') >= 0), '트랙 필터 "심화 규칙·판정 150"');
-  ok(trackChips.some(c => c.dataset.track === 'coach' && c.textContent.indexOf('지도자') >= 0 && c.textContent.indexOf('222') >= 0), '트랙 필터 "지도자 222"');
-  ok(trackChips.some(c => c.dataset.track === 'judge' && c.textContent.indexOf('심판') >= 0 && c.textContent.indexOf('294') >= 0), '트랙 필터 "심판 294"');
+  ok(trackChips.some(c => c.dataset.track === 'basic' && c.textContent.indexOf('기초 규칙') >= 0 && c.textContent.indexOf('223') >= 0), '트랙 필터 "기초 규칙 223" (148 + 4지선다 75)');
+  ok(trackChips.some(c => c.dataset.track === 'adv' && c.textContent.indexOf('심화 규칙·판정') >= 0 && c.textContent.indexOf('225') >= 0), '트랙 필터 "심화 규칙·판정 225" (150 + 75)');
+  ok(trackChips.some(c => c.dataset.track === 'coach' && c.textContent.indexOf('지도자') >= 0 && c.textContent.indexOf('297') >= 0), '트랙 필터 "지도자 297" (222 + 75)');
+  ok(trackChips.some(c => c.dataset.track === 'judge' && c.textContent.indexOf('심판') >= 0 && c.textContent.indexOf('369') >= 0), '트랙 필터 "심판 369" (294 + 75)');
   ok(trackChips.some(c => c.dataset.track === 'oral' && c.textContent.indexOf('파크구술') >= 0 && c.textContent.indexOf('235') >= 0), '전용 탭/필터 "파크구술 235"');
   ok(!trackChips.some(c => /1급|2급/.test(c.textContent)), '억지 지도사 1급/2급 라벨 제거');
   click(p, '#trackChips [data-track="judge"]');
-  includes(txt(p, '#searchInfo'), '294문항', '심판 트랙 294문항');
+  includes(txt(p, '#searchInfo'), '369문항', '심판 트랙 369문항');
   includes(txt(p, '#searchInfo'), '심판', '심판 트랙 라벨');
   click(p, '#trackChips [data-track="adv"]');
-  includes(txt(p, '#searchInfo'), '150문항', '심화 규칙·판정 트랙 150문항');
+  includes(txt(p, '#searchInfo'), '225문항', '심화 규칙·판정 트랙 225문항');
   click(p, '#trackChips [data-track="basic"]');
-  includes(txt(p, '#searchInfo'), '148문항', '기초 규칙 트랙 148문항');
+  includes(txt(p, '#searchInfo'), '223문항', '기초 규칙 트랙 223문항');
   click(p, '#trackChips [data-track="coach"]');
-  includes(txt(p, '#searchInfo'), '222문항', '지도자 트랙 222문항');
+  includes(txt(p, '#searchInfo'), '297문항', '지도자 트랙 297문항');
   click(p, '#trackChips [data-track="oral"]');
   includes(txt(p, '#searchInfo'), '235문항', '파크구술 전용 필터 235문항');
   includes(txt(p, '#searchInfo'), '파크구술', '파크구술 필터 라벨');
@@ -447,15 +501,15 @@ function answerLockWrong(p) {
   q(p, '#searchInput').dispatchEvent(new W.Event('input', { bubbles: true }));
   await sleep(260);
   const searchCount = parseInt((txt(p, '#searchInfo').match(/검색 결과 (\d+)문항/) || [])[1], 10);
-  ok(searchCount > 0 && searchCount < 814, '키워드 검색 "벌타" → ' + searchCount + '문항');
+  ok(searchCount > 0 && searchCount < 1114, '키워드 검색 "벌타" → ' + searchCount + '문항');
   ok(qa(p, '#bankList .bCard').every(c => /벌타/.test(BY_ID[c.dataset.id]._search)), '검색 결과가 모두 "벌타" 포함');
   click(p, '#btnSearchClear');
-  includes(txt(p, '#searchInfo'), '검색 결과 814문항', '검색 지우기 → 전체 814');
-  // 오답 노트 모드 (파크골프 화면에는 파크골프 오답만 표시)
+  includes(txt(p, '#searchInfo'), '검색 결과 1114문항', '검색 지우기 → 전체 1114');
+  // 오답 노트 모드 (파크골프 화면에는 파크골프·파크골프 4지선다 오답만 표시)
   click(p, '#modeChips [data-mode="wrong"]');
   const wrongCards = qa(p, '#bankList .bCard');
-  eq(wrongCards.length, 2, '파크골프 오답 노트 2문항만 표시 (OX·구술)');
-  ok(wrongCards.every(c => S(p).wrong[c.dataset.id]), '오답 노트 카드가 틀린 문제만');
+  eq(wrongCards.length, 3, '파크골프 오답 노트 3문항만 표시 (OX·4지선다·구술)');
+  ok(wrongCards.every(c => S(p).wrong[c.dataset.id] && (BY_ID[c.dataset.id].isPark || BY_ID[c.dataset.id].isParkMC)), '오답 노트 카드가 파크골프(4지선다 포함) 틀린 문제만');
   click(p, wrongCards[0].querySelector('button[data-act="expand"]'));
   const detail = q(p, '#bankList .bCard .bDetail');
   ok(detail && !detail.classList.contains('hidden'), '목록 카드 해설 펼치기');
@@ -519,21 +573,23 @@ function answerLockWrong(p) {
   console.log('== 8-2. 생체 필기 9과목 4지선다 ==');
   click(p, '.tabBtn[data-tab="written"]');
   eq(q(p, '#scrWritten').classList.contains('active'), true, '생체 필기 탭 전환');
-  eq(txt(p, '#wrCount'), '9과목 × 20 = 180문항', '필기 9과목 × 20 = 180문항 표기');
+  eq(txt(p, '#wrCount'), '9과목 × 100 = 900문항', '필기 9과목 × 100 = 900문항 표기');
   includes(txt(p, '#scrWritten .honestNote'), '4지선다', '필기 탭 정직한 안내(4지선다 자체 제작)');
   includes(txt(p, '#scrWritten .honestNote'), '공식 기출', '필기 탭 공식 기출 안내');
   const subjBtns = qa(p, '#subjectChips .chip');
   eq(subjBtns.length, 11, '과목 칩 11개(전체 + 9과목 + 구술·실기 연습)');
   WSUB.forEach(s => ok(subjBtns.some(b => b.dataset.subject === s && b.textContent.indexOf(s) >= 0), '과목 칩 "' + s + '"'));
-  eq(subjBtns.find(b => b.dataset.subject === 'all').querySelector('.chipN').textContent, '180', '전체 칩 180');
-  WSUB.forEach(s => eq(subjBtns.find(b => b.dataset.subject === s).querySelector('.chipN').textContent, '20', s + ' 칩 20'));
+  eq(subjBtns.find(b => b.dataset.subject === 'all').querySelector('.chipN').textContent, '900', '전체 칩 900');
+  WSUB.forEach(s => eq(subjBtns.find(b => b.dataset.subject === s).querySelector('.chipN').textContent, '100', s + ' 칩 100'));
   eq(subjBtns.find(b => b.dataset.subject === 'practice').querySelector('.chipN').textContent, '43', '구술·실기 연습 칩 43');
   includes(subjBtns.find(b => b.dataset.subject === '노인체육론').textContent, '노인 필수', '노인체육론 "노인 필수" 표시');
   includes(subjBtns.find(b => b.dataset.subject === '유아체육론').textContent, '유소년 필수', '유아체육론 "유소년 필수" 표시');
-  includes(txt(p, '#wrInfo'), '검색 결과 180문항', '전체 필기 180문항');
+  includes(txt(p, '#wrInfo'), '검색 결과 900문항', '전체 필기 900문항');
   includes(txt(p, '#wrInfo'), '4지선다 ①~④', '4지선다 안내');
   eq(qa(p, '#writtenList .bCard').length, 20, '필기 목록 첫 페이지 20문항');
   eq(q(p, '#writtenList .bCard .badge.type-mc').textContent, '4지선다', '목록 카드 유형 배지 4지선다');
+  ok(!!q(p, '#writtenList .bCard .badge.pri'), '필기 목록 카드 priority 배지 표시');
+  includes(q(p, '#writtenList .bCard .badge.pri').getAttribute('title'), '핵심 빈출 유형', 'priority 배지 title 핵심 빈출 유형');
   eq(qa(p, '#writtenList .bCard .bChoices')[0].querySelectorAll('.bChoice').length, 4, '목록 카드 보기 4개');
   click(p, '#writtenList .bCard button[data-act="expand"]');
   const wDetail = q(p, '#writtenList .bCard .bDetail');
@@ -544,14 +600,16 @@ function answerLockWrong(p) {
   includes(wDetail.textContent, 'sqms.kspo.or.kr', '필기 상세 공식 기출 링크');
   // 과목별 필터
   click(p, '#subjectChips [data-subject="스포츠교육학"]');
-  includes(txt(p, '#wrInfo'), '20문항', '스포츠교육학 20문항');
+  includes(txt(p, '#wrInfo'), '100문항', '스포츠교육학 100문항');
   includes(txt(p, '#wrInfo'), '스포츠교육학', '스포츠교육학 라벨');
-  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-ped-') === 0), '스포츠교육학 카드 20개');
+  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-ped-') === 0), '스포츠교육학 카드 첫 페이지 20개 모두 w-ped-*');
   click(p, '#subjectChips [data-subject="노인체육론"]');
-  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-old-') === 0), '노인체육론 카드 20개');
+  includes(txt(p, '#wrInfo'), '100문항', '노인체육론 100문항');
+  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-old-') === 0), '노인체육론 카드 20개 모두 w-old-*');
   includes(q(p, '#writtenList').textContent, '노인 필수', '노인체육론 카드 배지');
   click(p, '#subjectChips [data-subject="유아체육론"]');
-  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-kid-') === 0), '유아체육론 카드 20개');
+  includes(txt(p, '#wrInfo'), '100문항', '유아체육론 100문항');
+  ok(qa(p, '#writtenList .bCard').length === 20 && qa(p, '#writtenList .bCard').every(c => c.dataset.id.indexOf('w-kid-') === 0), '유아체육론 카드 20개 모두 w-kid-*');
   includes(q(p, '#writtenList').textContent, '유소년 필수', '유아체육론 카드 배지');
   // 구술·실기 연습 43문항 분리
   click(p, '#subjectChips [data-subject="practice"]');
@@ -562,15 +620,14 @@ function answerLockWrong(p) {
   includes(q(p, '#writtenList').textContent, '자체 핵심 연습 · 저작권 준수', '구술·실기 연습 카드 배지');
   eq(txt(p, '#btnWrittenQuiz'), '▶ 구술·실기 연습 풀기 (43문항)', '구술·실기 연습 풀기 버튼');
   click(p, '#subjectChips [data-subject="all"]');
-  eq(txt(p, '#btnWrittenQuiz'), '▶ 4지선다 풀기 (180문항)', '전체 4지선다 풀기 버튼');
+  eq(txt(p, '#btnWrittenQuiz'), '▶ 4지선다 풀기 (900문항)', '전체 4지선다 풀기 버튼');
   const wrDoneBefore = Object.keys(S(p).hist).filter(id => BY_ID[id].isWritten).length;
-  ok(wrDoneBefore >= 1, '앞선 연습에서 필기 문항 학습 기록 존재 (' + wrDoneBefore + ')');
-  includes(txt(p, '#wrStat'), '학습 완료 ' + wrDoneBefore + ' / 180', '필기 학습 완료 카운트 일치');
+  includes(txt(p, '#wrStat'), '학습 완료 ' + wrDoneBefore + ' / 900', '필기 학습 완료 카운트 일치');
   // 4지선다 풀기 → 정오답 색 + 해설 + 다음 문제 흐름
   click(p, '#btnWrittenQuiz');
   ok(!q(p, '#modalPractice').classList.contains('hidden'), '4지선다 풀기 → 연습 모달');
   eq(txt(p, '#practiceTitle'), '생체 필기 4지선다', '4지선다 연습 제목');
-  eq(txt(p, '#practiceProg'), '1 / 180', '4지선다 연습 진행 1 / 180');
+  eq(txt(p, '#practiceProg'), '1 / 900', '4지선다 연습 진행 1 / 900');
   eq(txt(p, '#practiceCard .js-type-badge'), '4지선다', '연습 카드 유형 4지선다');
   const prW1 = BY_ID['w-ped-01'];
   eq(q(p, '#practiceCard .js-qtext').textContent, prW1.q, '첫 필기 문항 질문 일치');
@@ -583,7 +640,7 @@ function answerLockWrong(p) {
   includes(txt(p, '#practiceCard .js-fb-official'), 'sqms.kspo.or.kr', '연습 4지선다 공식 기출 링크');
   ok(!q(p, '#btnPracticeNext').disabled, '4지선다 답하면 다음 문제 활성');
   click(p, '#btnPracticeNext');
-  eq(txt(p, '#practiceProg'), '2 / 180', '4지선다 다음 문제 2 / 180');
+  eq(txt(p, '#practiceProg'), '2 / 900', '4지선다 다음 문제 2 / 900');
   const prW2 = BY_ID['w-ped-02'];
   eq(q(p, '#practiceCard .js-qtext').textContent, prW2.q, '두 번째 필기 문항 질문 일치');
   click(p, '#practiceCard .js-mc-btn[data-idx="' + prW2.ans + '"]');
@@ -591,7 +648,7 @@ function answerLockWrong(p) {
   includes(txt(p, '#practiceCard .js-fb-head'), '정답!', '4지선다 정답 피드백');
   eq(S(p).hist[prW2.id].c, 1, '4지선다 정답 기록');
   click(p, '#btnPracticeClose');
-  includes(txt(p, '#wrStat'), '학습 완료 ' + (wrDoneBefore + 2) + ' / 180', '필기 학습 완료 2문항 증가 반영');
+  includes(txt(p, '#wrStat'), '학습 완료 ' + (wrDoneBefore + 2) + ' / 900', '필기 학습 완료 2문항 증가 반영');
   // 필기 목록의 읽기·펼치기
   ok(!!q(p, '#writtenList .bCard button[data-act="speak"]'), '필기 카드 읽기 버튼 존재');
 
@@ -739,7 +796,7 @@ function answerLockWrong(p) {
   const backupJson = q(p, '#copyOut').value;
   let parsed = null; try { parsed = JSON.parse(backupJson); } catch (e) {}
   ok(parsed && parsed.app === 'parkgolf-lockquiz' && parsed.state && parsed.state.hist, '복사창 JSON = 앱 백업 형식');
-  ok(parsed && parsed.appVersion === '4.0.0', '백업 appVersion 4.0.0');
+  ok(parsed && parsed.appVersion === '4.1.0', '백업 appVersion 4.1.0');
   ok(Object.keys(parsed.state.hist).length >= 5, '백업에 학습 기록 포함 (' + Object.keys(parsed.state.hist).length + ')');
   click(p, '#btnCloseCopy');
   W.URL.createObjectURL = () => 'blob:lockquiz';
@@ -785,7 +842,7 @@ function answerLockWrong(p) {
   ok(!q(p, '#sheetTrack').classList.contains('hidden'), '분야 선택 시트 열림');
   eq(qa(p, '#sheetTrackList .sheetTrackBtn').length, 8, '분야 시트 8개(전체·기초·심화·지도자·심판·파크구술·생체 필기·구술·실기 연습)');
   const sheetTxt = q(p, '#sheetTrackList').textContent;
-  includes(sheetTxt, '1037문항', '전체 1037문항 표시');
+  includes(sheetTxt, '2057문항', '전체 2057문항 표시');
   includes(sheetTxt, '파크구술', '파크구술 항목');
   includes(sheetTxt, '생체·노인·유소년 필기', '생체 필기 항목');
   includes(sheetTxt, '기초 규칙', '기초 규칙 항목');
@@ -844,7 +901,7 @@ function answerLockWrong(p) {
   const dWrittenLock = S(p).daily[W.PGLQ.todayStr() + '|written'];
   ok(dWrittenLock && dWrittenLock.ids.length === 10 && dWrittenLock.ids.every(id => BY_ID[id].type === 'mc'), '생체 필기 잠금 트랙 큐 10문제 = 전부 4지선다');
   eq(txt(p, '#qCard .js-type-badge'), '4지선다', '생체 필기 잠금 트랙 첫 문제 4지선다');
-  includes(txt(p, '#trackInfo'), '생체·노인·유소년 필기 · 180문항', '생체 필기 트랙 정보');
+  includes(txt(p, '#trackInfo'), '생체·노인·유소년 필기 · 900문항', '생체 필기 트랙 정보');
   const lockW = curLockItem(p);
   click(p, '#qCard .js-mc-btn[data-idx="' + lockW.ans + '"]');
   includes(txt(p, '#qCard .js-fb-head'), '정답!', '잠금 4지선다 정답 피드백');
@@ -879,7 +936,7 @@ function answerLockWrong(p) {
     ok(singleHtml.indexOf('id="bankData"') > 0, '단일 HTML 문항 데이터 내장');
     ok(singleHtml.indexOf('"mc":[') > 0 && singleHtml.indexOf('w-ped-01') > 0, '단일 HTML 필기 4지선다 180문항 내장');
     ok(!/https?:\/\/[^"'\s]+\.(js|css|woff2?)/.test(singleHtml), '단일 HTML 외부 JS/CSS/폰트 0');
-    eq(p3.window.PGLQ._internals.ITEMS.length, 1037, '단일 HTML 앱 문항 1037 로드');
+    eq(p3.window.PGLQ._internals.ITEMS.length, 2057, '단일 HTML 앱 문항 2057 로드');
     p3.dom.window.close();
   } else {
     console.log('  [SKIP] downloads/parkgolf-lockquiz.html 없음');
@@ -1019,9 +1076,143 @@ function answerLockWrong(p) {
   ok(stop5 >= stopBeforeNext + 1, '다음 문제 전환(card.load) → stopSpeak() 호출');
   p5.dom.window.close();
 
+  /* ---------- 17. v4.1: 파크골프 4지선다 필터 · 핵심 빈출 필터 · priority 배지 ---------- */
+  console.log('== 17. v4.1 4지선다 · 핵심 빈출 필터 · priority 배지 ==');
+  const p6 = newPage();
+  await sleep(60);
+  const W6 = p6.window;
+  eq(p6.errors.length, 0, 'v4.1 테스트 페이지 JS 오류 0건 ' + JSON.stringify(p6.errors));
+  const I6 = W6.PGLQ._internals;
+  click(p6, '.tabBtn[data-tab="review"]');
+  eq(txt(p6, '#bankCount'), '파크골프 1,114문항 (4지선다 300) · 파크구술 235', '파크골프 탭 총 1,114문항 표기');
+  includes(txt(p6, '#searchInfo'), '검색 결과 1114문항', '파크골프 탭 전체 1,114문항');
+  eq(txt(p6, '#cntMc'), '300', '4지선다 유형 칩 300');
+  // 4지선다 필터
+  click(p6, '#typeChips [data-type="mc"]');
+  eq(q(p6, '#typeChips [data-type="mc"]').classList.contains('active'), true, '4지선다 필터 활성');
+  includes(txt(p6, '#searchInfo'), '검색 결과 300문항', '4지선다 필터 → 300문항');
+  includes(txt(p6, '#searchInfo'), '4지선다', '유형 라벨 4지선다');
+  let cards6 = qa(p6, '#bankList .bCard');
+  eq(cards6.length, 20, '4지선다 필터 첫 페이지 20문항');
+  ok(cards6.every(c => I6.BY_ID[c.dataset.id].isParkMC && I6.BY_ID[c.dataset.id].type === 'mc'), '4지선다 필터 카드 모두 파크골프 4지선다(isParkMC)');
+  ok(cards6.every(c => c.querySelector('.badge.type-mc') && c.querySelector('.badge.type-mc').textContent === '4지선다'), '카드 유형 배지 4지선다');
+  ok(cards6.every(c => !!c.querySelector('.badge.pri')), '4지선다 카드마다 priority 배지 표시');
+  ok(cards6.every(c => ['핵심', '높음', '심화'].indexOf(c.querySelector('.badge.pri').textContent) >= 0), 'priority 배지 라벨은 핵심/높음/심화');
+  ok(cards6.every(c => /핵심 빈출 유형/.test(c.querySelector('.badge.pri').getAttribute('title') || '')), 'priority 배지 title = 핵심 빈출 유형');
+  includes(q(p6, '#bankList').innerHTML, '핵심 빈출 유형', '목록 카드 priority 배지 title 에 핵심 빈출 유형 표기');
+  // 첫 카드 펼치기 → 해설 + ref 조항
+  const firstPm = I6.BY_ID[cards6[0].dataset.id];
+  click(p6, cards6[0].querySelector('button[data-act="expand"]'));
+  const pmDetail = q(p6, '#bankList .bCard .bDetail');
+  ok(pmDetail && !pmDetail.classList.contains('hidden'), '파크골프 4지선다 카드 해설 펼침');
+  includes(pmDetail.textContent, '정답:', '파크골프 4지선다 상세 정답 표시');
+  includes(pmDetail.textContent, firstPm.exp.slice(0, 12), '파크골프 4지선다 해설 표시');
+  includes(pmDetail.textContent, '근거 · ' + firstPm.ref, '파크골프 4지선다 ref 조항 표시');
+  includes(pmDetail.textContent, '대한파크골프협회 공식 규정·지침 기반', '파크골프 4지선다 공식 규정 출처 표시');
+  ok(pmDetail.textContent.indexOf('sqms.kspo.or.kr') < 0, '파크골프 4지선다는 KSPO 필기 링크 대신 협회 규정 출처');
+  // 핵심 빈출 필터 (파크골프)
+  click(p6, '#parkCoreChips [data-core="core"]');
+  eq(q(p6, '#parkCoreChips [data-core="core"]').classList.contains('active'), true, '파크골프 핵심 빈출 필터 활성');
+  eq(q(p6, '#parkCoreChips [data-core="all"]').classList.contains('active'), false, '파크골프 전체 필터 비활성');
+  includes(txt(p6, '#searchInfo'), '검색 결과 66문항', '파크골프 4지선다 + 핵심 빈출 → 66문항');
+  includes(txt(p6, '#searchInfo'), '핵심 빈출만', '핵심 빈출 필터 표시');
+  cards6 = qa(p6, '#bankList .bCard');
+  ok(cards6.every(c => I6.BY_ID[c.dataset.id].priority === 'core'), '핵심 빈출 필터 카드 모두 priority=core');
+  ok(cards6.every(c => c.querySelector('.badge.pri').textContent === '핵심'), '핵심 빈출 카드 배지 모두 핵심');
+  click(p6, '#parkCoreChips [data-core="all"]');
+  includes(txt(p6, '#searchInfo'), '검색 결과 300문항', '파크골프 핵심 빈출 해제 → 4지선다 300');
+  // 4지선다 풀기: priority 배지 + 해설 + 공식 규정 안내
+  click(p6, '#typeChips [data-type="all"]');
+  click(p6, '#typeChips [data-type="mc"]');
+  const firstCard6 = q(p6, '#bankList .bCard');
+  click(p6, firstCard6.querySelector('button[data-act="solve"]'));
+  ok(!q(p6, '#modalPractice').classList.contains('hidden'), '파크골프 4지선다 풀기 → 연습 모달');
+  includes(txt(p6, '#practiceTitle'), '문제은행 연습', '파크골프 4지선다 연습 제목');
+  eq(txt(p6, '#practiceCard .js-type-badge'), '4지선다', '연습 카드 유형 4지선다');
+  eq(txt(p6, '#practiceCard .js-src-badge'), '파크골프 4지선다 · 자체 제작', '연습 카드 파크골프 4지선다 배지');
+  eq(txt(p6, '#practiceCard .js-pri-badge'), ({ core: '핵심', high: '높음', deep: '심화' })[firstPm.priority], '연습 카드 priority 배지');
+  ok(!q(p6, '#practiceCard .js-pri-badge').classList.contains('hidden'), '연습 카드 priority 배지 표시');
+  click(p6, '#practiceCard .js-mc-btn[data-idx="' + ((firstPm.ans + 1) % 4) + '"]');
+  includes(txt(p6, '#practiceCard .js-fb-head'), '아쉬워요', '파크골프 4지선다 오답 피드백');
+  includes(txt(p6, '#practiceCard .js-fb-answer'), '정답: ' + MC_LETTERS[firstPm.ans], '파크골프 4지선다 정답 표시');
+  eq(txt(p6, '#practiceCard .js-fb-exp'), firstPm.exp, '파크골프 4지선다 해설 표시');
+  eq(txt(p6, '#practiceCard .js-fb-ref'), '근거 · ' + firstPm.ref, '파크골프 4지선다 근거 표시');
+  includes(txt(p6, '#practiceCard .js-fb-official'), '대한파크골프협회 공식 규정·지침 기반 · 자체 제작 4지선다', '파크골프 4지선다 피드백 출처');
+  ok(!q(p6, '#practiceCard .js-fb-speak').classList.contains('hidden'), '파크골프 4지선다 해설 듣기 버튼');
+  click(p6, '#btnPracticeClose');
+
+  // 생체 필기: 9과목 × 100 + 핵심 빈출 필터
+  click(p6, '.tabBtn[data-tab="written"]');
+  eq(txt(p6, '#wrCount'), '9과목 × 100 = 900문항', '생체 필기 9과목 × 100 = 900문항');
+  includes(txt(p6, '#wrInfo'), '검색 결과 900문항', '생체 필기 전체 900문항');
+  ok(!!q(p6, '#wrCoreChips [data-core="core"]'), '생체 필기 핵심 빈출 토글 존재');
+  includes(txt(p6, '#wrCoreChips'), '🔥 핵심 빈출만 풀기', '생체 필기 핵심 빈출 라벨');
+  click(p6, '#wrCoreChips [data-core="core"]');
+  eq(q(p6, '#wrCoreChips [data-core="core"]').classList.contains('active'), true, '생체 필기 핵심 빈출 필터 활성');
+  includes(txt(p6, '#wrInfo'), '검색 결과 342문항', '생체 필기 핵심 빈출 → 342문항');
+  includes(txt(p6, '#wrInfo'), '핵심 빈출만', '생체 필기 핵심 빈출 표시');
+  cards6 = qa(p6, '#writtenList .bCard');
+  ok(cards6.length === 20 && cards6.every(c => I6.BY_ID[c.dataset.id].isWritten && I6.BY_ID[c.dataset.id].priority === 'core'), '생체 필기 핵심 빈출 카드 모두 isWritten + priority=core');
+  ok(cards6.every(c => c.querySelector('.badge.pri').textContent === '핵심'), '생체 필기 핵심 빈출 카드 배지 모두 핵심');
+  // 과목 + 핵심 빈출 조합
+  click(p6, '#subjectChips [data-subject="스포츠교육학"]');
+  includes(txt(p6, '#wrInfo'), '검색 결과 38문항', '스포츠교육학 + 핵심 빈출 → 38문항');
+  click(p6, '#subjectChips [data-subject="한국체육사"]');
+  includes(txt(p6, '#wrInfo'), '검색 결과 39문항', '한국체육사 + 핵심 빈출 → 39문항');
+  click(p6, '#subjectChips [data-subject="all"]');
+  eq(txt(p6, '#btnWrittenQuiz'), '▶ 4지선다 풀기 (342문항)', '핵심 빈출 342문항 풀기 버튼');
+  click(p6, '#btnWrittenQuiz');
+  eq(txt(p6, '#practiceTitle'), '생체 필기 4지선다', '생체 필기 핵심 빈출 연습 제목');
+  eq(txt(p6, '#practiceProg'), '1 / 342', '핵심 빈출 연습 진행 1 / 342');
+  eq(q(p6, '#practiceCard .js-qtext').textContent, I6.BY_ID['w-ped-01'].q, '핵심 빈출 첫 문항 w-ped-01');
+  eq(txt(p6, '#practiceCard .js-pri-badge'), '핵심', '필기 연습 카드 priority 배지 핵심');
+  eq(txt(p6, '#practiceCard .js-src-badge'), '필기 핵심 4지선다 · 자체 제작', '필기 연습 카드 배지');
+  click(p6, '#btnPracticeClose');
+  // 핵심 빈출 해제
+  click(p6, '#wrCoreChips [data-core="all"]');
+  includes(txt(p6, '#wrInfo'), '검색 결과 900문항', '생체 필기 핵심 빈출 해제 → 900문항');
+  // 구술·실기 연습 + 핵심 빈출 → 0문항 (priority 없음)
+  click(p6, '#wrCoreChips [data-core="core"]');
+  click(p6, '#subjectChips [data-subject="practice"]');
+  includes(txt(p6, '#wrInfo'), '검색 결과 0문항', '구술·실기 연습은 핵심 빈출(4지선다 전용) 필터에서 0문항');
+  click(p6, '#subjectChips [data-subject="all"]');
+  click(p6, '#wrCoreChips [data-core="all"]');
+
+  // TTS 자동 정지: 필터 재렌더 시 목록에서 읽던 소리 정지
+  let stop6 = 0, speak6 = 0;
+  W6.Capacitor = { Plugins: { TextToSpeech: {
+    speak() { speak6++; return new Promise(function () {}); },
+    stop() { stop6++; return Promise.resolve(); }
+  } } };
+  const wrSpeak6 = q(p6, '#writtenList .bCard button[data-act="speak"]');
+  click(p6, wrSpeak6); await sleep(10);
+  eq(speak6, 1, '필기 목록 읽기 시작');
+  includes(wrSpeak6.textContent, '멈춤', '목록 읽기 중 버튼 상태');
+  click(p6, '#wrCoreChips [data-core="core"]'); await sleep(10);
+  eq(stop6, 1, '핵심 빈출 필터 전환(목록 재렌더) → TTS stop() 호출');
+  eq(wrSpeak6.textContent, '🔊 읽기', '필터 전환 후 목록 읽기 버튼 원복');
+  click(p6, '#wrCoreChips [data-core="all"]');
+  // 파크골프 목록 읽기 → 탭 전환 시 정지
+  click(p6, '.tabBtn[data-tab="review"]');
+  const pkSpeak6 = q(p6, '#bankList .bCard button[data-act="speak"]');
+  click(p6, pkSpeak6); await sleep(10);
+  eq(speak6, 2, '파크골프 목록 읽기 시작');
+  click(p6, '.tabBtn[data-tab="official"]'); await sleep(10);
+  eq(stop6, 2, '탭 전환 → TTS stop() 호출');
+  eq(pkSpeak6.textContent, '🔊 읽기', '탭 전환 후 파크골프 목록 읽기 버튼 원복');
+  delete W6.Capacitor;
+  // 정직 표현: 필터에 '기출 문제' 라벨 없음
+  click(p6, '.tabBtn[data-tab="review"]');
+  const coreRowTxt6 = txt(p6, '#parkCoreChips');
+  includes(coreRowTxt6, '핵심 빈출만 풀기', '파크골프 핵심 빈출 라벨');
+  ok(!/기출 문제/.test(coreRowTxt6), '핵심 빈출 필터에 "기출 문제" 표현 없음');
+  includes(coreRowTxt6, '기출 원문 아님', '핵심 빈출 유형 = 자체 분류 정직 안내');
+  ok(!q(p6, '#scrWritten .footNote'), 'footNote는 설정 탭에만');
+  p6.dom.window.close();
+
   console.log('\n================ 테스트 결과 ================');
   console.log(`PASS ${pass} / FAIL ${fail}`);
   if (failures.length) { console.log('실패 목록:'); failures.forEach(f => console.log(' - ' + f)); process.exit(1); }
   console.log('모든 jsdom 기능 테스트 통과 ✅');
   process.exit(0);
-})().catch(e => { console.error('TEST RUNNER ERROR:', e); process.exit(2); });
+})().catch(e => { console.error('TEST RUNNER ERROR:', e, e && e.stack); process.exit(2); });

@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""「파크퀴즈」 v4 패키지 자동 점검 스크립트.
+"""「파크퀴즈」 v4.1 패키지 자동 점검 스크립트.
 
 검사 항목:
-  1. 필수 파일 존재 (www · resources · scripts · workflow · README · 개인정보처리방침 · 필기 문제은행)
+  1. 필수 파일 존재 (www · resources · scripts · workflow · README · 개인정보처리방침 · 필기/파크골프 4지선다 문제은행)
   2. JSON / YAML 파싱 + capacitor.config · package.json · manifest.json 내용
   3. www/index.html
      - 금지 토큰(prompt:, 피클, SYSTEM_ALERT_WINDOW) 0건 · 외부 CDN 리소스 0건
      - HTML id 중복 0건 · 모든 getElementById("X") 대상 id 존재 · 필수 UI id 존재
-     - 문항 데이터: OX 312 · 단답 300 · 구술·면접 245 · 4지선다 180 = 총 1,037
-       · 파크골프 814 100% 보존 + 정직한 트랙(기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294)
-       · 파크구술 전용 필터 235
-       · 국가자격 구술·실기 연습 43 (life 14 · senior 15 · youth 14)
-       · 생체·노인·유소년 필기 9과목 × 20 = 180 4지선다 (data/written_bank.json 과 100% 일치)
+     - 문항 데이터: OX 312 · 단답 300 · 구술·면접 245 · 4지선다 1,200 = 총 2,057
+       · 파크골프 1,114 = 기존 OX·단답·구술 814 + 공식 규정 기반 4지선다 300
+       · 파크구술 전용 필터 235 · 국가자격 구술·실기 연습 43 (life 14 · senior 15 · youth 14)
+       · 생체·노인·유소년 필기 9과목 × 100 = 900 4지선다 (data/written_bank.json 과 100% 일치)
+       · priority core 408 · high 514 · deep 278 (필기 342/378/180 · 파크 4지선다 66/136/98)
        · 금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 0건
   4. manifest.json 아이콘 · PNG 해상도
   5. 단일 실행 HTML(downloads/parkgolf-lockquiz.html) 존재·내용 일치
   6. GitHub Actions 워크플로 필수 단계 포함 · SYSTEM_ALERT_WINDOW 금지 가드 포함
   7. patch-android-manifest.py 정적 점검 (POST_NOTIFICATIONS 추가 · 금지 권한 검사)
-  8. v4 기능 정적 점검 (4지선다 UI min-height 48px · 공식 기출 링크 6개 · TTS 자동 정지 훅)
+  8. v4.1 기능 정적 점검 (4지선다 UI min-height 48px · 공식 기출 링크 6개 · TTS 자동 정지 훅 · 4지선다 필터 · 핵심 빈출 필터 · priority 배지)
 
 실행: python3 scripts/verify-package.py
 """
@@ -57,7 +57,7 @@ REQUIRED_IDS = [
     "clockTime", "clockDate", "goalProg", "goalBar", "streakTxt", "streakSub", "trackInfo", "trackPillText", "btnTrackSheet",
     "doneBanner", "doneBannerTxt", "btnDoneReview", "qCard", "btnFav", "btnSpeak", "btnGoWrong", "swipeHint", "unlockBar", "unlockKnob", "unlockText",
     "scrReview", "searchInput", "btnSearchClear", "typeChips", "trackChips", "modeChips", "cntOx", "cntShort", "cntOral", "cntWrong", "cntFav",
-    "cntBasic", "cntAdv", "cntCoach", "cntJudge", "cntOralTrack",
+    "cntBasic", "cntAdv", "cntCoach", "cntJudge", "cntOralTrack", "cntPark", "cntMc", "parkCoreChips", "wrCoreChips",
     "stAcc", "stAccBar", "stDone", "stDoneBar", "stNumbers", "btnStartWrongPractice", "btnStartFavPractice", "btnTimeAttack", "taBest", "searchInfo", "bankList", "btnLoadMore", "btnGoWritten",
     "scrWritten", "wrCount", "wrSearchInput", "wrSearchClear", "subjectChips", "btnWrittenQuiz", "wrInfo", "wrStat", "writtenList", "btnWrLoadMore", "btnGoOfficial",
     "scrOfficial", "linkKspoExam", "linkKspoMain", "linkKspoSchedule", "linkKspoLicense", "linkKpgaCert", "linkKpgaMain",
@@ -85,7 +85,8 @@ def main():
         "scripts/make_written_bank.py", "scripts/written_src/ped.json", "scripts/written_src/hist.json", "scripts/written_src/bio.json",
         "scripts/written_src/phy.json", "scripts/written_src/soc.json", "scripts/written_src/psy.json", "scripts/written_src/eth.json",
         "scripts/written_src/old.json", "scripts/written_src/kid.json",
-        "data/cert_bank_900.json", "data/national_tracks.json", "data/written_bank.json", "data/bank_stats.json",
+        "data/cert_bank_900.json", "data/national_tracks.json", "data/written_bank.json", "data/parkgolf_mc_300.json", "data/bank_stats.json",
+        "scripts/import_v41_banks.py",
         "src/index.html", "src/style.css", "src/app.js",
         "tests/test_lockquiz.js",
     ]:
@@ -205,14 +206,14 @@ def main():
 
     if bank:
         ox, sh, oral, mc = bank.get("ox", []), bank.get("short", []), bank.get("oral", []), bank.get("mc", [])
-        if (len(ox), len(sh), len(oral), len(mc)) == (312, 300, 245, 180) and sum(map(len, (ox, sh, oral, mc))) == 1037:
-            ok("문항 수: OX 312 · 단답 300 · 구술·면접 245 · 4지선다 180 = 총 1,037")
+        if (len(ox), len(sh), len(oral), len(mc)) == (312, 300, 245, 1200) and sum(map(len, (ox, sh, oral, mc))) == 2057:
+            ok("문항 수: OX 312 · 단답 300 · 구술·면접 245 · 4지선다 1,200 = 총 2,057")
         else:
             fail(f"문항 수 불일치: {len(ox)} / {len(sh)} / {len(oral)} / {len(mc)}")
         all_items = [x for t in (ox, sh, oral, mc) for x in t]
         allids = [x["id"] for x in all_items]
-        if len(set(allids)) == 1037:
-            ok("문항 id 1,037개 전부 고유")
+        if len(set(allids)) == 2057:
+            ok("문항 id 2,057개 전부 고유")
         else:
             fail(f"문항 id 중복: {len(allids) - len(set(allids))}건")
 
@@ -228,8 +229,18 @@ def main():
                     if isinstance(vv, str) and any(w in vv.lower() for w in banned_terms):
                         banned_hits.append(x.get("id") + ":" + k)
         (ok if not banned_hits else fail)("금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 잔존 0건" if not banned_hits else f"금지 출처 잔존: {banned_hits[:5]}")
+        # 문항 본문에 '기출' 표현(기출 원문 주장) 0건
+        gi_hits = []
+        for x in all_items:
+            for k in ("q", "a", "exp", "point", "ref", "subject", "choices", "answer", "accept"):
+                v = x.get(k)
+                vals = v if isinstance(v, list) else [v]
+                for vv in vals:
+                    if isinstance(vv, str) and "기출" in vv:
+                        gi_hits.append(x.get("id") + ":" + k)
+        (ok if not gi_hits else fail)("문항 본문 '기출' 원문 주장 표현 0건 (핵심 빈출 유형은 자체 분류)" if not gi_hits else f"문항 '기출' 표현 잔존: {gi_hits[:5]}")
 
-        # 파크골프 814 보존 + 정직한 트랙 재매핑
+        # 파크골프 기존 814 보존 + 정직한 트랙 재매핑
         cert_raw = json.loads((ROOT / "data/cert_bank_900.json").read_text(encoding="utf-8"))
         cert_ids = [x["id"] for tp in ("ox", "short", "oral") for x in cert_raw[tp]]
         cert_oral_ids = {x["id"] for x in cert_raw["oral"]}
@@ -238,19 +249,19 @@ def main():
             ok("cert_bank_900.json 814문항 100% 앱에 반영")
         else:
             fail(f"cert_bank 반영 이상: {len(cert_ids)}문항 / 누락 {sum(1 for i in cert_ids if i not in idset)}개")
-        park = [x for x in all_items if x.get("grp") == "park"]
-        ptr = Counter(x.get("tr") for x in park)
+        park_existing = [x for x in all_items if x.get("grp") == "park"]
+        ptr = Counter(x.get("tr") for x in park_existing)
         expect_park = Counter({"basic": 148, "adv": 150, "coach": 222, "judge": 294})
-        if len(park) == 814 and ptr == expect_park:
-            ok("파크골프 814 트랙: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294")
+        if len(park_existing) == 814 and ptr == expect_park:
+            ok("파크골프 기존 814 트랙 보존: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294")
         else:
-            fail(f"파크골프 트랙 분포 이상: {len(park)} {dict(ptr)}")
+            fail(f"파크골프 기존 트랙 분포 이상: {len(park_existing)} {dict(ptr)}")
         if not any(x.get("tr") in ("p1", "p2") for x in all_items):
             ok("억지 라벨 p1/p2 제거")
         else:
             fail("p1/p2 라벨 잔존")
-        park_oral = [x for x in park if x.get("grp") == "park" and x["id"] in cert_oral_ids]
-        if len(park_oral) == 235 and all(x in park for x in park_oral):
+        park_oral = [x for x in park_existing if x["id"] in cert_oral_ids]
+        if len(park_oral) == 235 and all(x in park_existing for x in park_oral):
             ok("파크구술 전용 필터 대상 235문항 (파크골프 oral 전체)")
         else:
             fail(f"파크구술 235문항 이상: {len(park_oral)}")
@@ -278,25 +289,75 @@ def main():
         left = [i for i in fc_deleted if i in idset]
         (ok if not left else fail)("2026 팩트체크 삭제 8건 미포함" if not left else f"팩트체크 삭제 문항 잔존: {left}")
 
-        # 생체·노인·유소년 필기 9과목 × 20 4지선다
+        # 파크골프 공식 규정 기반 4지선다 300 (v4.1 신규)
+        PSRC = "대한파크골프협회 공식 규정·지침 기반 · 자체 제작 4지선다"
+        park_mc = [x for x in all_items if x.get("grp") == "parkmc"]
+        pm_tr = Counter(x.get("tr") for x in park_mc)
+        pm_sub = Counter(x.get("subject") for x in park_mc)
+        if len(park_mc) == 300 and pm_tr == Counter({"basic": 75, "adv": 75, "coach": 75, "judge": 75}):
+            ok("파크골프 4지선다 300문항 (기초 규칙·심화 규칙·판정·지도자·심판 각 75)")
+        else:
+            fail(f"파크골프 4지선다 분포 이상: {len(park_mc)} {dict(pm_tr)}")
+        if pm_sub == Counter({"기초 규칙": 75, "심화 규칙·판정": 75, "지도자": 75, "심판": 75}):
+            ok("파크골프 4지선다 과목: 기초 규칙·심화 규칙·판정·지도자·심판 각 75")
+        else:
+            fail(f"파크골프 4지선다 과목 이상: {dict(pm_sub)}")
+        park_all = park_existing + park_mc
+        pa_tr = Counter(x.get("tr") for x in park_all)
+        if len(park_all) == 1114 and pa_tr == Counter({"basic": 223, "adv": 225, "coach": 297, "judge": 369}):
+            ok("파크골프 전체 1,114 = 기존 814 + 4지선다 300 · 트랙 223/225/297/369")
+        else:
+            fail(f"파크골프 전체 분포 이상: {len(park_all)} {dict(pa_tr)}")
+
+        pm_raw = json.loads((ROOT / "data/parkgolf_mc_300.json").read_text(encoding="utf-8"))
+        pm_map = {x["id"]: x for x in pm_raw}
+        pm_bad = []
+        for x in park_mc:
+            if not isinstance(x.get("choices"), list) or len(x["choices"]) != 4 or len(set(x["choices"])) != 4:
+                pm_bad.append(x.get("id") + ":choices")
+            if not isinstance(x.get("ans"), int) or not (0 <= x["ans"] <= 3):
+                pm_bad.append(x.get("id") + ":ans")
+            if not x.get("exp") or not x.get("ref") or not x.get("q"):
+                pm_bad.append(x.get("id") + ":field")
+            if x.get("src") != PSRC or x.get("cat") != x.get("subject"):
+                pm_bad.append(x.get("id") + ":src")
+            if x.get("priority") not in ("core", "high", "deep"):
+                pm_bad.append(x.get("id") + ":priority")
+            s = pm_map.get(x.get("id"))
+            if not s or s["q"] != x.get("q") or s["choices"] != x.get("choices") or s["ans"] != x.get("ans") or s["exp"] != x.get("exp") or s["subject"] != x.get("subject"):
+                pm_bad.append(x.get("id") + ":diff")
+        (ok if not pm_bad else fail)("파크골프 4지선다 300문항: data/parkgolf_mc_300.json 과 100% 동일 · 보기 4개·해설·근거·priority" if not pm_bad else f"파크골프 4지선다 이상: {pm_bad[:6]}")
+        pm_pd = Counter(x.get("priority") for x in park_mc)
+        if pm_pd == Counter({"core": 66, "high": 136, "deep": 98}):
+            ok("파크골프 4지선다 priority: core 66 · high 136 · deep 98")
+        else:
+            fail(f"파크골프 4지선다 priority 이상: {dict(pm_pd)}")
+        pm_ad = Counter(x.get("ans") for x in park_mc)
+        if pm_ad == Counter({0: 76, 1: 76, 2: 76, 3: 72}):
+            ok("파크골프 4지선다 정답 위치 균형: ①76 ②76 ③76 ④72")
+        else:
+            fail(f"파크골프 4지선다 정답 위치 이상: {dict(pm_ad)}")
+
+        # 생체·노인·유소년 필기 9과목 × 100 = 900 4지선다
         wraw = json.loads((ROOT / "data/written_bank.json").read_text(encoding="utf-8"))
         witems = wraw.get("items", [])
-        if len(witems) == 180 and len(mc) == 180:
-            ok("data/written_bank.json 180문항 = 앱 4지선다 180문항")
+        written_mc = [x for x in mc if x.get("grp") == "written"]
+        if len(witems) == 900 and len(written_mc) == 900:
+            ok("data/written_bank.json 900문항 = 앱 필기 4지선다 900문항")
         else:
-            fail(f"필기 문항 수 이상: json {len(witems)} / app {len(mc)}")
-        wsub = Counter(x.get("subject") for x in mc)
-        if len(wsub) == 9 and all(wsub[s] == 20 for s in WRITTEN_SUBJECTS):
-            ok("필기 9과목 × 20문항 = 180 (스포츠교육학·한국체육사·운동역학·운동생리학·스포츠사회학·스포츠심리학·스포츠윤리·노인체육론·유아체육론)")
+            fail(f"필기 문항 수 이상: json {len(witems)} / app {len(written_mc)}")
+        wsub = Counter(x.get("subject") for x in written_mc)
+        if len(wsub) == 9 and all(wsub[s] == 100 for s in WRITTEN_SUBJECTS):
+            ok("필기 9과목 × 100문항 = 900 (스포츠교육학·한국체육사·운동역학·운동생리학·스포츠사회학·스포츠심리학·스포츠윤리·노인체육론·유아체육론)")
         else:
             fail(f"필기 과목 분포 이상: {dict(wsub)}")
-        wtr = Counter(x.get("tr") for x in mc)
-        if wtr == Counter({"life": 140, "senior": 20, "youth": 20}):
-            ok("필기 트랙: 공통 7과목 life 140 · 노인체육론 senior 20 · 유아체육론 youth 20")
+        wtr = Counter(x.get("tr") for x in written_mc)
+        if wtr == Counter({"life": 700, "senior": 100, "youth": 100}):
+            ok("필기 트랙: 공통 7과목 life 700 · 노인체육론 senior 100 · 유아체육론 youth 100")
         else:
             fail(f"필기 트랙 분포 이상: {dict(wtr)}")
         wbad = []
-        for x in mc:
+        for x in written_mc:
             if not isinstance(x.get("choices"), list) or len(x["choices"]) != 4 or len(set(x["choices"])) != 4:
                 wbad.append(x.get("id") + ":choices")
             if not isinstance(x.get("ans"), int) or not (0 <= x["ans"] <= 3):
@@ -305,38 +366,58 @@ def main():
                 wbad.append(x.get("id") + ":field")
             if x.get("src") != WRITTEN_SRC or x.get("cat") != x.get("subject"):
                 wbad.append(x.get("id") + ":src")
+            if x.get("priority") not in ("core", "high", "deep"):
+                wbad.append(x.get("id") + ":priority")
             subj = x.get("subject")
             want_tr = "senior" if subj == "노인체육론" else ("youth" if subj == "유아체육론" else "life")
             if x.get("tr") != want_tr:
                 wbad.append(x.get("id") + ":tr")
-        (ok if not wbad else fail)("필기 4지선다 180문항: 보기 4개·고유·정답 0~3·해설·근거·자체 제작 src 정합" if not wbad else f"필기 4지선다 이상: {wbad[:6]}")
+        (ok if not wbad else fail)("필기 4지선다 900문항: 보기 4개·고유·정답 0~3·해설·근거·priority·자체 제작 src 정합" if not wbad else f"필기 4지선다 이상: {wbad[:6]}")
         # written_bank.json 과 앱 mc 100% 동일
         wmap = {x["id"]: x for x in witems}
         wdiff = 0
-        for x in mc:
+        for x in written_mc:
             s = wmap.get(x["id"])
-            if not s or s["q"] != x.get("q") or s["choices"] != x.get("choices") or s["ans"] != x.get("ans") or s["exp"] != x.get("exp") or s["subject"] != x.get("subject") or s["tr"] != x.get("tr"):
+            if not s or s["q"] != x.get("q") or s["choices"] != x.get("choices") or s["ans"] != x.get("ans") or s["exp"] != x.get("exp") or s["subject"] != x.get("subject") or s["tr"] != x.get("tr") or s.get("priority") != x.get("priority"):
                 wdiff += 1
-        (ok if wdiff == 0 else fail)("written_bank.json 180문항 내용 100% 동일 (질문·보기·정답·해설·과목)" if wdiff == 0 else f"written_bank.json 불일치 {wdiff}건")
+        (ok if wdiff == 0 else fail)("written_bank.json 900문항 내용 100% 동일 (질문·보기·정답·해설·과목·priority)" if wdiff == 0 else f"written_bank.json 불일치 {wdiff}건")
+        legacy_ids = {f"w-{code}-{i:02d}" for code in ("ped", "hist", "bio", "phy", "soc", "psy", "eth", "old", "kid") for i in range(1, 21)}
+        (ok if legacy_ids <= set(x["id"] for x in written_mc) else fail)("v4.0 필기 180문항(w-*-01~20) 원문 그대로 포함")
         # 정답 위치 균형
-        ad = Counter(x.get("ans") for x in mc)
-        if all(ad[i] >= 30 for i in range(4)):
-            ok(f"필기 4지선다 정답 위치 균형: {dict(sorted(ad.items()))}")
+        ad = Counter(x.get("ans") for x in written_mc)
+        if ad == Counter({0: 225, 1: 225, 2: 225, 3: 225}):
+            ok("필기 4지선다 정답 위치 균형: ①225 ②225 ③225 ④225")
         else:
             fail(f"필기 정답 위치 편중: {dict(ad)}")
+        wpd = Counter(x.get("priority") for x in written_mc)
+        if wpd == Counter({"core": 342, "high": 378, "deep": 180}):
+            ok("필기 4지선다 priority: core 342 · high 378 · deep 180")
+        else:
+            fail(f"필기 priority 이상: {dict(wpd)}")
+        allpd = Counter(x.get("priority") for x in mc)
+        if allpd == Counter({"core": 408, "high": 514, "deep": 278}):
+            ok("4지선다 1,200 priority 합계: core 408 · high 514 · deep 278")
+        else:
+            fail(f"4지선다 priority 합계 이상: {dict(allpd)}")
 
         # bank_stats.json 일치
-        if (stats and stats.get("total") == 1037 and stats.get("version") == "4.0.0"
-                and stats.get("by_type", {}).get("mc") == 180
-                and stats.get("park", {}).get("total") == 814
+        if (stats and stats.get("total") == 2057 and stats.get("version") == "4.1.0"
+                and stats.get("by_type", {}).get("mc") == 1200
+                and stats.get("park", {}).get("total") == 1114
+                and stats.get("park", {}).get("existing") == 814
+                and stats.get("park", {}).get("mc") == 300
+                and stats.get("park", {}).get("by_track", {}) == {"basic": 223, "adv": 225, "coach": 297, "judge": 369}
+                and stats.get("park", {}).get("existing_by_track", {}) == {"basic": 148, "adv": 150, "coach": 222, "judge": 294}
                 and stats.get("park", {}).get("oral") == 235
-                and stats.get("park", {}).get("by_track", {}) == {"basic": 148, "adv": 150, "coach": 222, "judge": 294}
-                and stats.get("written", {}).get("total") == 180
+                and stats.get("park_mc", {}).get("total") == 300
+                and stats.get("park_mc", {}).get("by_priority", {}) == {"core": 66, "deep": 98, "high": 136}
+                and stats.get("written", {}).get("total") == 900
+                and stats.get("written", {}).get("by_priority", {}) == {"core": 342, "deep": 180, "high": 378}
                 and stats.get("national_items") == 43
                 and stats.get("cert_bank_items") == 814
                 and stats.get("banned_source_hits") == 0
                 and stats.get("ids_unique") is True):
-            ok("bank_stats.json 이 은행 데이터와 일치 (1037 · park 814 basic/adv/coach/judge · oral 235 · written 180 · 금지 출처 0)")
+            ok("bank_stats.json 이 은행 데이터와 일치 (2057 · park 1114/814+300 · oral 235 · written 900 · priority · 금지 출처 0)")
         else:
             fail("bank_stats.json 불일치")
 
@@ -352,10 +433,12 @@ def main():
                     bad.append(x.get("id"))
                 if tname == "oral" and (not x.get("a") or not x.get("point")):
                     bad.append(x.get("id"))
+                if tname == "mc" and x.get("priority") not in ("core", "high", "deep"):
+                    bad.append(x.get("id") + ":priority")
         if bad:
             fail(f"필수 필드 누락 문항 {len(bad)}개: {bad[:5]}")
         else:
-            ok("1,037문항 필수 필드(질문·분야·근거·해설/정답/모범답안·포인트·보기) 완비")
+            ok("2,057문항 필수 필드(질문·분야·근거·해설/정답/모범답안·포인트·보기·4지선다 priority) 완비")
 
     for i, sc in enumerate(js_scripts):
         bad_ctrl = [c for c in sc if ord(c) < 32 and c not in "\n\r\t"]
@@ -416,7 +499,8 @@ def main():
     for need in ['<link rel="manifest" href="manifest.json">', '<meta name="theme-color" content="#0B3D2E">',
                  'rel="apple-touch-icon"', "serviceWorker.register('./sw.js')",
                  "#0B3D2E", "#D4AF37", "#F8F4E8", "sqms.kspo.or.kr", "kpga7330.com",
-                 "기초 규칙", "심화 규칙·판정", "파크구술", "생체 필기", "공식 기출", "4지선다", "별도 PDF로 공개하지 않으므로"]:
+                 "기초 규칙", "심화 규칙·판정", "파크구술", "생체 필기", "공식 기출", "4지선다", "별도 PDF로 공개하지 않으므로",
+                 "핵심 빈출", "파크골프 1,114", "9과목 × 100", "data-core=\"core\"", "4지선다 300", "900문항"]:
         (ok if need in html else fail)(f"필수 요소 포함: {need[:56]}" if need in html else f"필수 요소 누락: {need}")
     if "잠금화면" not in html:
         ok("마케팅 과장 표현 '잠금화면' 0건")
@@ -465,6 +549,28 @@ def main():
     else:
         fail("4지선다 정오답 색 스타일 누락")
 
+    # v4.1: 파크골프 4지선다 필터 + 핵심 빈출 필터 + priority 배지
+    v41_marks = [
+        ("data-type=\"mc\"", "파크골프 탭 4지선다 유형 필터 버튼"),
+        ("id=\"cntMc\"", "4지선다 300 카운트 배지"),
+        ("id=\"parkCoreChips\"", "파크골프 핵심 빈출 필터"),
+        ("id=\"wrCoreChips\"", "생체 필기 핵심 빈출 필터"),
+        ("🔥 핵심 빈출만 풀기", "핵심 빈출만 풀기 토글 라벨"),
+        ("PRIORITY_LABEL = { core: '핵심', high: '높음', deep: '심화' }", "priority 배지 라벨 핵심/높음/심화"),
+        ("function priorityBadgeHtml", "priority 배지 렌더 함수"),
+        ("priority === 'core'", "core 필터 조건"),
+        ("it.isParkMC", "파크골프 4지선다 그룹 판별"),
+        ("js-pri-badge", "잠금·연습 카드 priority 배지"),
+        ("핵심 빈출 유형", "핵심 빈출 유형 표현(기출 원문 아님)"),
+        ("class=\"chip corePill\"", "핵심 빈출 pill 스타일"),
+    ]
+    for mark, label in v41_marks:
+        (ok if mark in html else fail)(f"v4.1: {label}" if mark in html else f"v4.1 누락: {label} ({mark})")
+    if html.count("js-pri-badge") >= 2:
+        ok("v4.1: 잠금 카드·연습 카드 2곳에 priority 배지 포함")
+    else:
+        fail("v4.1: priority 배지 마크업 부족")
+
     print("== 4. manifest.json / capacitor.config.json / package.json 내용 ==")
     if manifest:
         checks = [
@@ -502,7 +608,7 @@ def main():
         for cond, label in checks:
             (ok if cond else fail)(f"capacitor.config: {label}")
     if pkg:
-        eq_list = [("version", pkg.get("version"), "4.0.0", "package.json version 4.0.0")]
+        eq_list = [("version", pkg.get("version"), "4.1.0", "package.json version 4.1.0")]
         deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
         for name, ver in [("@capacitor/core", "^6.2.4"), ("@capacitor/cli", "^6.2.4"), ("@capacitor/android", "^6.2.4"),
                           ("@capacitor/local-notifications", "^6.1.3"), ("@capacitor/filesystem", "^6.0.4"), ("@capacitor/share", "^6.0.4"),
@@ -552,9 +658,9 @@ def main():
             ok("단일 HTML: 문항 데이터·SW 등록 스크립트·공식 링크 포함")
         else:
             fail("단일 HTML 내용 누락")
-        bank_single = json.loads(re.search(r'<script id="bankData" type="application/json">(.*?)</script>', st, re.S).group(1))
-        if sum(len(v) for v in bank_single.values()) == 1037:
-            ok("단일 HTML 문항 1,037개 포함 (OX 312 · 단답 300 · 구술 245 · 4지선다 180)")
+        bal = json.loads(re.search(r'<script id="bankData" type="application/json">(.*?)</script>', st, re.S).group(1))
+        if sum(len(v) for v in bal.values()) == 2057:
+            ok("단일 HTML 문항 2,057개 포함 (OX 312 · 단답 300 · 구술 245 · 4지선다 1,200)")
         else:
             fail("단일 HTML 문항 수 불일치")
     else:

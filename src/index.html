@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>파크퀴즈 · 파크골프 자격증 문제은행</title>
-<meta name="description" content="파크골프 기초 규칙·심화 규칙·판정·지도자·심판·파크구술 814문항, 생체·노인·유소년 필기 9과목 4지선다 180문항, 공식 기출 다운로드까지 — 시험에 집중! 파크퀴즈">
+<meta name="description" content="파크골프 1,114문항(공식 규정 기반 4지선다 300 포함) + 생체·노인·유소년 필기 9과목 4지선다 900문항(핵심 빈출 유형 필터) + 국가자격 구술·실기 연습 43문항 = 2,057문항, 공식 기출 다운로드까지 — 시험에 집중! 파크퀴즈">
 <meta name="theme-color" content="#0B3D2E">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,6 +59,7 @@
           <span class="badge js-type-badge type-ox">OX</span>
           <span class="badge cat js-cat-badge">경기규칙</span>
           <span class="badge src js-src-badge hidden">자체 핵심 연습 · 저작권 준수</span>
+          <span class="badge pri js-pri-badge hidden"></span>
           <span class="badge num js-num-badge">1 / 10</span>
         </div>
         <div class="qText js-qtext">문제를 준비하고 있어요…</div>
@@ -126,7 +127,7 @@
       <div id="bankCount" class="bankCount">총 0문항</div>
     </header>
     <div class="reviewBody">
-      <div class="honestNote">협회가 1·2급 기출문제를 별도 PDF로 공개하지 않으므로, <b>공식 규정·검정지침 원문을 과목별로 정리한 학습 문제은행</b>입니다. (기존 검증된 파크골프 814문항 100% 보존)</div>
+      <div class="honestNote">협회가 1·2급 기출문제를 별도 PDF로 공개하지 않으므로, <b>공식 규정·검정지침 원문을 과목별로 정리한 학습 문제은행</b>입니다. (기존 검증된 파크골프 814문항 100% 보존 + 공식 규정 기반 <b>4지선다 300문항</b> 추가)</div>
 
       <div class="searchRow" style="margin-top:8px">
         <input id="searchInput" type="search" autocomplete="off" placeholder="🔍 키워드 검색 (예: 벌타, 티샷, 낙상)" aria-label="키워드 검색">
@@ -134,19 +135,26 @@
       </div>
 
       <div class="chipRow" id="trackChips" role="tablist" aria-label="출처·과목 트랙 필터">
-        <button class="chip active" type="button" data-track="all">전체 814</button>
-        <button class="chip" type="button" data-track="basic">기초 규칙 <span id="cntBasic">0</span></button>
-        <button class="chip" type="button" data-track="adv">심화 규칙·판정 <span id="cntAdv">0</span></button>
-        <button class="chip" type="button" data-track="coach">지도자 <span id="cntCoach">0</span></button>
-        <button class="chip" type="button" data-track="judge">심판 <span id="cntJudge">0</span></button>
-        <button class="chip" type="button" data-track="oral">📖 파크구술 <span id="cntOralTrack">0</span></button>
+        <button class="chip active" type="button" data-track="all">전체 <span id="cntPark">1114</span></button>
+        <button class="chip" type="button" data-track="basic">기초 규칙 <span id="cntBasic">223</span></button>
+        <button class="chip" type="button" data-track="adv">심화 규칙·판정 <span id="cntAdv">225</span></button>
+        <button class="chip" type="button" data-track="coach">지도자 <span id="cntCoach">297</span></button>
+        <button class="chip" type="button" data-track="judge">심판 <span id="cntJudge">369</span></button>
+        <button class="chip" type="button" data-track="oral">📖 파크구술 <span id="cntOralTrack">235</span></button>
       </div>
 
       <div class="chipRow" id="typeChips" role="tablist" aria-label="유형 필터">
         <button class="chip active" type="button" data-type="all">전체</button>
-        <button class="chip" type="button" data-type="ox">OX <span id="cntOx">0</span></button>
-        <button class="chip" type="button" data-type="short">단답 <span id="cntShort">0</span></button>
-        <button class="chip" type="button" data-type="oral">구술 · 면접 <span id="cntOral">0</span></button>
+        <button class="chip" type="button" data-type="ox">OX <span id="cntOx">294</span></button>
+        <button class="chip" type="button" data-type="short">단답 <span id="cntShort">285</span></button>
+        <button class="chip" type="button" data-type="oral">구술 · 면접 <span id="cntOral">235</span></button>
+        <button class="chip" type="button" data-type="mc">4지선다 <span id="cntMc">300</span></button>
+      </div>
+
+      <div class="chipRow coreRow" id="parkCoreChips" role="tablist" aria-label="핵심 빈출 유형 필터">
+        <button class="chip active" type="button" data-core="all">전체</button>
+        <button class="chip corePill" type="button" data-core="core">🔥 핵심 빈출만 풀기</button>
+        <span class="coreNote">핵심 빈출 유형 = 자체 분류(기출 원문 아님)</span>
       </div>
 
       <div class="chipRow" id="modeChips" role="tablist" aria-label="목록 모드">
@@ -176,8 +184,8 @@
 
       <div class="setGroup" style="margin-top:14px">
         <div class="setTitle">📝 생체 · 노인 · 유소년 필기 9과목</div>
-        <div class="setDesc">스포츠교육학·한국체육사·운동역학·운동생리학·스포츠사회학·스포츠심리학·스포츠윤리·노인체육론·유아체육론 <b>4지선다 180문항</b>이 따로 탭으로 분리되어 있어요.</div>
-        <button id="btnGoWritten" class="ghostBtn gold wide" type="button">📝 생체 필기 탭 열기 (180문항)</button>
+        <div class="setDesc">스포츠교육학·한국체육사·운동역학·운동생리학·스포츠사회학·스포츠심리학·스포츠윤리·노인체육론·유아체육론 <b>4지선다 900문항</b>(과목별 100)이 따로 탭으로 분리되어 있어요.</div>
+        <button id="btnGoWritten" class="ghostBtn gold wide" type="button">📝 생체 필기 탭 열기 (900문항)</button>
       </div>
     </div>
   </section>
@@ -186,10 +194,10 @@
   <section id="scrWritten" class="screen" aria-label="생체 노인 유소년 필기">
     <header class="scrHead">
       <h2>📝 생체 · 노인 · 유소년 필기</h2>
-      <div id="wrCount" class="bankCount">9과목 × 20 = 180문항</div>
+      <div id="wrCount" class="bankCount">9과목 × 100 = 900문항</div>
     </header>
     <div class="reviewBody">
-      <div class="honestNote">국민체육진흥공단 공식 기출 원문이 아닌, 필기 핵심 개념을 바탕으로 <b>실제 기출 수준</b>으로 자체 제작한 <b>4지선다(①~④)</b> 학습 문제은행입니다. 공식 기출문제·최종정답 PDF는 <b>📥 공식 기출</b> 탭에서 무료로 내려받으세요.</div>
+      <div class="honestNote">국민체육진흥공단 공식 기출 원문이 아닌, 필기 핵심 개념을 바탕으로 <b>실제 기출 수준</b>으로 자체 제작한 <b>4지선다(①~④) 900문항</b> 학습 문제은행입니다. 각 문항은 자체 분류한 <b>핵심 빈출 유형</b>(핵심·높음·심화)을 표시하며, 공식 기출문제·최종정답 PDF는 <b>📥 공식 기출</b> 탭에서 무료로 내려받으세요.</div>
 
       <div class="searchRow" style="margin-top:8px">
         <input id="wrSearchInput" type="search" autocomplete="off" placeholder="🔍 필기 키워드 검색 (예: 모스턴, 뉴턴, 젖산)" aria-label="필기 키워드 검색">
@@ -197,22 +205,28 @@
       </div>
 
       <div class="chipRow" id="subjectChips" role="tablist" aria-label="필기 과목 필터">
-        <button class="chip active" type="button" data-subject="all">전체 <span class="chipN">180</span></button>
-        <button class="chip" type="button" data-subject="스포츠교육학">스포츠교육학 <span class="chipN">20</span></button>
-        <button class="chip" type="button" data-subject="한국체육사">한국체육사 <span class="chipN">20</span></button>
-        <button class="chip" type="button" data-subject="운동역학">운동역학 <span class="chipN">20</span></button>
-        <button class="chip" type="button" data-subject="운동생리학">운동생리학 <span class="chipN">20</span></button>
-        <button class="chip" type="button" data-subject="스포츠사회학">스포츠사회학 <span class="chipN">20</span></button>
-        <button class="chip" type="button" data-subject="스포츠심리학">스포츠심리학 <span class="chipN">20</span></button>
-        <button class="chip" type="button" data-subject="스포츠윤리">스포츠윤리 <span class="chipN">20</span></button>
-        <button class="chip" type="button" data-subject="노인체육론">노인체육론 <span class="chipN">20</span><em class="miniTag">노인 필수</em></button>
-        <button class="chip" type="button" data-subject="유아체육론">유아체육론 <span class="chipN">20</span><em class="miniTag">유소년 필수</em></button>
+        <button class="chip active" type="button" data-subject="all">전체 <span class="chipN">900</span></button>
+        <button class="chip" type="button" data-subject="스포츠교육학">스포츠교육학 <span class="chipN">100</span></button>
+        <button class="chip" type="button" data-subject="한국체육사">한국체육사 <span class="chipN">100</span></button>
+        <button class="chip" type="button" data-subject="운동역학">운동역학 <span class="chipN">100</span></button>
+        <button class="chip" type="button" data-subject="운동생리학">운동생리학 <span class="chipN">100</span></button>
+        <button class="chip" type="button" data-subject="스포츠사회학">스포츠사회학 <span class="chipN">100</span></button>
+        <button class="chip" type="button" data-subject="스포츠심리학">스포츠심리학 <span class="chipN">100</span></button>
+        <button class="chip" type="button" data-subject="스포츠윤리">스포츠윤리 <span class="chipN">100</span></button>
+        <button class="chip" type="button" data-subject="노인체육론">노인체육론 <span class="chipN">100</span><em class="miniTag">노인 필수</em></button>
+        <button class="chip" type="button" data-subject="유아체육론">유아체육론 <span class="chipN">100</span><em class="miniTag">유소년 필수</em></button>
         <button class="chip" type="button" data-subject="practice">구술·실기 연습 <span class="chipN">43</span></button>
       </div>
 
-      <button id="btnWrittenQuiz" class="primaryBtn" type="button" style="margin-top:10px">▶ 4지선다 풀기 (180문항)</button>
+      <div class="chipRow coreRow" id="wrCoreChips" role="tablist" aria-label="핵심 빈출 유형 필터">
+        <button class="chip active" type="button" data-core="all">전체</button>
+        <button class="chip corePill" type="button" data-core="core">🔥 핵심 빈출만 풀기 <span class="chipN">342</span></button>
+        <span class="coreNote">핵심 빈출 유형 = 자체 분류(기출 원문 아님)</span>
+      </div>
+
+      <button id="btnWrittenQuiz" class="primaryBtn" type="button" style="margin-top:10px">▶ 4지선다 풀기 (900문항)</button>
       <div id="wrInfo" class="searchInfo"></div>
-      <div id="wrStat" class="wrStat">학습 완료 0 / 180 · 정답률 0%</div>
+      <div id="wrStat" class="wrStat">학습 완료 0 / 900 · 정답률 0%</div>
 
       <div id="writtenList" class="bankList"></div>
       <button id="btnWrLoadMore" class="ghostBtn wide hidden" type="button">더 보기</button>
@@ -266,7 +280,7 @@
 
       <div class="setGroup">
         <div class="setTitle">📌 저작권 · 이용 안내</div>
-        <div class="setDesc">이 앱은 공식 기관이 아닌 개인 학습용 앱이에요. 공식 기출 PDF는 위 기관 페이지에서 직접 내려받고, 앱의 <b>생체·노인·유소년 필기 9과목 180문항</b>은 자체 제작 4지선다, <b>파크골프 814문항</b>은 공개 규정 기반 학습 문제은행입니다. 외부 링크는 모두 새 창(외부 브라우저)으로 안전하게 열립니다.</div>
+        <div class="setDesc">이 앱은 공식 기관이 아닌 개인 학습용 앱이에요. 공식 기출 PDF는 위 기관 페이지에서 직접 내려받고, 앱의 <b>생체·노인·유소년 필기 9과목 4지선다 900문항</b>과 <b>파크골프 4지선다 300문항</b>은 공식 규정·핵심 개념을 바탕으로 자체 제작한 학습 문제은행, <b>파크골프 기존 814문항</b>은 공개 규정 기반 학습 문제은행입니다. 외부 링크는 모두 새 창(외부 브라우저)으로 안전하게 열립니다.</div>
       </div>
     </div>
   </section>
@@ -362,8 +376,9 @@
       </div>
 
       <div class="footNote">
-        파크퀴즈 v4.0.0 · 100% 오프라인 · 1,037문항<br>
-        파크골프 814(기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294 · 파크구술 235) + 생체·노인·유소년 필기 4지선다 180 + 국가자격 구술·실기 연습 43<br>
+        파크퀴즈 v4.1.0 · 100% 오프라인 · 2,057문항<br>
+        파크골프 1,114(기존 OX·단답·구술 814: 기초 규칙 148 · 심화 규칙·판정 150 · 지도자 222 · 심판 294 · 파크구술 235 + 공식 규정 기반 4지선다 300)<br>
+        + 생체·노인·유소년 필기 9과목 4지선다 900(과목별 100) + 국가자격 구술·실기 연습 43<br>
         파크골프 문항은 대한파크골프협회 공개 규정·공개 자료를 바탕으로 한 학습용 문제예요.<br>
         필기 9과목 4지선다는 공단 기출 원문이 아닌 <b>자체 제작</b> 문항이며, 공식 기출은 <b>📥 공식 기출</b> 탭에서 확인하세요.
       </div>
@@ -387,7 +402,7 @@
       <h3>🔒 잠금 퀴즈 분야 선택</h3>
       <button id="sheetClose" class="xBtn" type="button" aria-label="닫기">✕</button>
     </div>
-    <div class="setDesc" style="margin-bottom:8px">고른 분야에서 매일 새 문제를 뽑아요. 파크골프는 실제 출처·과목 기준으로 나눴고, 생체 필기는 9과목 4지선다 자체 제작 문항이에요.</div>
+    <div class="setDesc" style="margin-bottom:8px">고른 분야에서 매일 새 문제를 뽑아요. 파크골프는 실제 출처·과목 기준으로 나눴고(공식 규정 4지선다 300 포함), 생체 필기는 9과목 4지선다 900 자체 제작 문항이에요.</div>
     <div id="sheetTrackList"></div>
   </div>
 </div>
@@ -409,6 +424,7 @@
           <span class="badge js-type-badge type-ox">OX</span>
           <span class="badge cat js-cat-badge">경기규칙</span>
           <span class="badge src js-src-badge hidden">자체 핵심 연습 · 저작권 준수</span>
+          <span class="badge pri js-pri-badge hidden"></span>
           <span class="badge num js-num-badge">1 / 1</span>
         </div>
         <div class="qText js-qtext"></div>

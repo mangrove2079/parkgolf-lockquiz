@@ -1,20 +1,20 @@
 {
-  "version": "4.0.0",
-  "total": 1037,
+  "version": "4.1.0",
+  "total": 2057,
   "by_type": {
     "ox": 312,
     "short": 300,
     "oral": 245,
-    "mc": 180
+    "mc": 1200
   },
   "by_track": {
-    "adv": 150,
-    "basic": 148,
-    "coach": 222,
-    "judge": 294,
-    "life": 154,
-    "senior": 35,
-    "youth": 34
+    "adv": 225,
+    "basic": 223,
+    "coach": 297,
+    "judge": 369,
+    "life": 714,
+    "senior": 115,
+    "youth": 114
   },
   "type_by_track": {
     "ox": {
@@ -45,14 +45,26 @@
       "youth": 3
     },
     "mc": {
-      "life": 140,
-      "senior": 20,
-      "youth": 20
+      "life": 700,
+      "senior": 100,
+      "youth": 100,
+      "basic": 75,
+      "adv": 75,
+      "coach": 75,
+      "judge": 75
     }
   },
   "park": {
-    "total": 814,
+    "total": 1114,
+    "existing": 814,
+    "mc": 300,
     "by_track": {
+      "adv": 225,
+      "basic": 223,
+      "coach": 297,
+      "judge": 369
+    },
+    "existing_by_track": {
       "adv": 150,
       "basic": 148,
       "coach": 222,
@@ -74,29 +86,59 @@
       }
     }
   },
+  "park_mc": {
+    "total": 300,
+    "by_track": {
+      "basic": 75,
+      "adv": 75,
+      "coach": 75,
+      "judge": 75
+    },
+    "by_subject": {
+      "기초 규칙": 75,
+      "심화 규칙·판정": 75,
+      "지도자": 75,
+      "심판": 75
+    },
+    "by_priority": {
+      "core": 66,
+      "deep": 98,
+      "high": 136
+    }
+  },
   "national_practice": {
     "life": 14,
     "senior": 15,
     "youth": 14
   },
   "written": {
-    "total": 180,
+    "total": 900,
     "by_subject": {
-      "스포츠교육학": 20,
-      "한국체육사": 20,
-      "운동역학": 20,
-      "운동생리학": 20,
-      "스포츠사회학": 20,
-      "스포츠심리학": 20,
-      "스포츠윤리": 20,
-      "노인체육론": 20,
-      "유아체육론": 20
+      "스포츠교육학": 100,
+      "한국체육사": 100,
+      "운동역학": 100,
+      "운동생리학": 100,
+      "스포츠사회학": 100,
+      "스포츠심리학": 100,
+      "스포츠윤리": 100,
+      "노인체육론": 100,
+      "유아체육론": 100
     },
     "by_track": {
-      "life": 140,
-      "senior": 20,
-      "youth": 20
+      "life": 700,
+      "senior": 100,
+      "youth": 100
+    },
+    "by_priority": {
+      "core": 342,
+      "high": 378,
+      "deep": 180
     }
+  },
+  "priority_total": {
+    "core": 408,
+    "high": 514,
+    "deep": 278
   },
   "cert_bank_items": 814,
   "national_items": 43,

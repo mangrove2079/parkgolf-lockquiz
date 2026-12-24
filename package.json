@@ -1,8 +1,8 @@
 {
   "name": "parkgolf-lockquiz",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
-  "description": "파크퀴즈 — 파크골프 자격증 문제은행 (파크골프 814 + 생체·노인·유소년 필기 9과목 4지선다 180 + 구술·실기 연습 43, Capacitor Android)",
+  "description": "파크퀴즈 — 파크골프 자격증 문제은행 (파크골프 1,114 = 기존 814 + 공식 규정 4지선다 300 · 생체 필기 9과목 4지선다 900 · 국가자격 구술·실기 연습 43 = 2,057, Capacitor Android)",
   "scripts": {
     "add:android": "cap add android",
     "sync": "cap sync android",

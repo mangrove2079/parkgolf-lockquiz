@@ -1,17 +1,20 @@
 /* =====================================================================
-   파크퀴즈 — 앱 로직 (Capacitor 6 오프라인 웹앱) v4.0.0
+   파크퀴즈 — 앱 로직 (Capacitor 6 오프라인 웹앱) v4.1.0
    KHS_LAB · com.khslab.parkgolflockquiz
-   파크골프 814(기초 규칙·심화 규칙·판정·지도자·심판·파크구술)
-   + 생체·노인·유소년 필기 9과목 4지선다 180
-   + 국가자격 구술·실기 연습 43 = 1,037문항
+   파크골프 1,114 = 기존 OX·단답·구술 814(기초 규칙·심화 규칙·판정·지도자·심판·파크구술)
+                    + 공식 규정 기반 4지선다 300
+   + 생체·노인·유소년 필기 9과목 4지선다 900 (핵심 빈출 유형 core/high/deep)
+   + 국가자격 구술·실기 연습 43 = 2,057문항
    ===================================================================== */
 (function () {
   'use strict';
 
   var LS_KEY = 'parkgolfLockQuiz_v1';
-  var APP_VERSION = '4.0.0';
+  var APP_VERSION = '4.1.0';
   var OFFICIAL_URL = 'https://sqms.kspo.or.kr/exam/wrQnaList.kspo';
   var TYPE_LABEL = { ox: 'OX', short: '단답', oral: '구술 · 면접', mc: '4지선다' };
+  var PRIORITY_LABEL = { core: '핵심', high: '높음', deep: '심화' };
+  var PARK_MC_SRC = '대한파크골프협회 공식 규정·지침 기반 · 자체 제작 4지선다';
   var TYPE_ORDER = ['ox', 'short', 'oral', 'mc'];
   var TYPE_WEIGHT = { ox: 4, short: 3, oral: 2, mc: 4 };
   var MC_LETTERS = ['①', '②', '③', '④'];
@@ -20,13 +23,13 @@
   var PRACTICE_SRC = '자체 핵심 연습 · 저작권 준수';
   var WRITTEN_SRC = '체육지도자 필기 핵심 개념 · 자체 제작 4지선다';
   var TRACKS = [
-    { id: 'all', name: '전체 분야', short: '전체', sub: '파크골프 814 + 필기 180 + 구술·실기 연습 43' },
-    { id: 'basic', name: '기초 규칙', short: '기초 규칙', sub: '경기규칙 기초 148문항' },
-    { id: 'adv', name: '심화 규칙·판정', short: '심화 규칙', sub: '경기규칙 심화 150문항' },
-    { id: 'coach', name: '지도자', short: '지도자', sub: '지도자 과목 222문항' },
-    { id: 'judge', name: '심판', short: '심판', sub: '심판 과목 294문항' },
+    { id: 'all', name: '전체 분야', short: '전체', sub: '파크골프 1,114 + 필기 900 + 구술·실기 연습 43' },
+    { id: 'basic', name: '기초 규칙', short: '기초 규칙', sub: '기초 규칙 223문항 (OX·단답·구술 148 + 4지선다 75)' },
+    { id: 'adv', name: '심화 규칙·판정', short: '심화 규칙', sub: '심화 규칙·판정 225문항 (150 + 4지선다 75)' },
+    { id: 'coach', name: '지도자', short: '지도자', sub: '지도자 297문항 (222 + 4지선다 75)' },
+    { id: 'judge', name: '심판', short: '심판', sub: '심판 369문항 (294 + 4지선다 75)' },
     { id: 'oral', name: '파크구술', short: '파크구술', sub: '파크골프 구술·면접 235문항' },
-    { id: 'written', name: '생체·노인·유소년 필기', short: '생체 필기', sub: '9과목 4지선다 180문항' },
+    { id: 'written', name: '생체·노인·유소년 필기', short: '생체 필기', sub: '9과목 × 100 4지선다 900문항' },
     { id: 'practice', name: '국가자격 구술·실기 연습', short: '구술·실기 연습', sub: '자체 핵심 연습 43문항' }
   ];
   var GOALS = [5, 10, 20, 30];
@@ -96,6 +99,7 @@
       it.tr = x.tr || 'basic';
       it.grp = x.grp || (tp === 'mc' ? 'written' : (x.src ? 'practice' : 'park'));
       it.isWritten = it.grp === 'written';
+      it.isParkMC = it.grp === 'parkmc';
       it.isPark = it.grp === 'park';
       it.isNat = (it.grp === 'practice');
       it._search = searchTextOf(it);
@@ -110,18 +114,22 @@
     oral: ITEMS.filter(function (i) { return i.type === 'oral'; }).length,
     mc: ITEMS.filter(function (i) { return i.type === 'mc'; }).length,
     park: ITEMS.filter(function (i) { return i.isPark; }).length,
+    parkMc: ITEMS.filter(function (i) { return i.isParkMC; }).length,
+    parkTotal: ITEMS.filter(function (i) { return i.isPark || i.isParkMC; }).length,
     parkOx: ITEMS.filter(function (i) { return i.isPark && i.type === 'ox'; }).length,
     parkShort: ITEMS.filter(function (i) { return i.isPark && i.type === 'short'; }).length,
     parkOral: ITEMS.filter(function (i) { return i.isPark && i.type === 'oral'; }).length,
     written: ITEMS.filter(function (i) { return i.isWritten; }).length,
-    practice: ITEMS.filter(function (i) { return i.isNat; }).length
+    practice: ITEMS.filter(function (i) { return i.isNat; }).length,
+    parkCore: ITEMS.filter(function (i) { return i.isParkMC && i.priority === 'core'; }).length,
+    writtenCore: ITEMS.filter(function (i) { return i.isWritten && i.priority === 'core'; }).length
   };
   function trackCount(id) { return getPool(id).length; }
   function searchTextOf(it) {
     var t = it.q + ' ' + (it.cat || '') + ' ' + (it.ref || '') + ' ' + it.id;
     if (it.type === 'ox') t += ' ' + (it.exp || '');
     else if (it.type === 'short') t += ' ' + (it.answer || '') + ' ' + ((it.accept || []).join(' ')) + ' ' + (it.exp || '');
-    else if (it.type === 'mc') t += ' ' + (it.subject || '') + ' ' + (it.choices || []).join(' ') + ' ' + (it.exp || '') + ' 필기 4지선다 자체 제작';
+    else if (it.type === 'mc') t += ' ' + (it.subject || '') + ' ' + (it.choices || []).join(' ') + ' ' + (it.exp || '') + (it.isParkMC ? ' 파크골프 4지선다 공식 규정' : ' 필기 4지선다 자체 제작');
     else t += ' ' + String(it.a || '').replace(/<[^>]+>/g, ' ') + ' ' + (it.point || '');
     if (it.isNat) t += ' 자체 핵심 연습 저작권 준수';
     return t.toLowerCase();
@@ -229,9 +237,9 @@
 
   /* ------------------------------------------------------------ 필터/풀 */
   function inParkTrack(it, trackId) {
-    if (!it || !it.isPark) return false;
+    if (!it || !(it.isPark || it.isParkMC)) return false;
     if (!trackId || trackId === 'all') return true;
-    if (trackId === 'oral') return it.type === 'oral';
+    if (trackId === 'oral') return it.isPark && it.type === 'oral';
     return it.tr === trackId;
   }
   function passes(it, f) {
@@ -239,6 +247,7 @@
     if (f.track && f.track !== 'all' && !inParkTrack(it, f.track)) return false;
     if (f.mode === 'wrong' && !S.wrong[it.id]) return false;
     if (f.mode === 'fav' && !S.fav[it.id]) return false;
+    if (f.coreOnly && it.priority !== 'core') return false;
     if (f.kw && it._search.indexOf(f.kw) < 0) return false;
     return true;
   }
@@ -247,14 +256,14 @@
     if (trackId === 'oral') return ITEMS.filter(function (it) { return it.isPark && it.type === 'oral'; });
     if (trackId === 'written') return ITEMS.filter(function (it) { return it.isWritten; });
     if (trackId === 'practice') return ITEMS.filter(function (it) { return it.isNat; });
-    return ITEMS.filter(function (it) { return it.isPark && it.tr === trackId; });
+    return ITEMS.filter(function (it) { return (it.isPark || it.isParkMC) && it.tr === trackId; });
   }
   function lockTrackExtra(tr) {
     if (tr.id === 'oral') return ' · 파크구술 전용';
-    if (tr.id === 'written') return ' · 9과목 4지선다 · 자체 제작';
+    if (tr.id === 'written') return ' · 9과목 × 100 4지선다 · 자체 제작';
     if (tr.id === 'practice') return ' · 자체 핵심 연습 (공식 기출은 📥 공식 기출)';
-    if (tr.id === 'all') return ' · 파크골프 814 + 필기 180 + 구술·실기 연습 43';
-    return ' · 2026 공식규정 반영';
+    if (tr.id === 'all') return ' · 파크골프 1,114 + 필기 900 + 구술·실기 연습 43';
+    return ' · 2026 공식규정 + 4지선다 75 반영';
   }
 
   /* ------------------------------------------------------------ 데일리 잠금 큐 */
@@ -387,7 +396,7 @@
     function q(sel) { return root.querySelector(sel); }
     var els = {
       root: root,
-      typeBadge: q('.js-type-badge'), catBadge: q('.js-cat-badge'), srcBadge: q('.js-src-badge'), numBadge: q('.js-num-badge'), qText: q('.js-qtext'),
+      typeBadge: q('.js-type-badge'), catBadge: q('.js-cat-badge'), srcBadge: q('.js-src-badge'), priBadge: q('.js-pri-badge'), numBadge: q('.js-num-badge'), qText: q('.js-qtext'),
       oxArea: q('.js-ox-area'), oxO: q('.js-ox-o'), oxX: q('.js-ox-x'),
       shortArea: q('.js-short-area'), shortInput: q('.js-short-input'), shortCheck: q('.js-short-check'), shortHint: q('.js-short-hint'),
       mcArea: q('.js-mc-area'), mcChoices: q('.js-mc-choices'),
@@ -430,6 +439,9 @@
       if (it && it.isWritten) {
         e.fbOfficial.innerHTML = '체육지도자 필기 핵심 개념 · 자체 제작 4지선다 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer">공식 기출 다운로드 (sqms.kspo.or.kr)</a>';
         e.fbOfficial.classList.remove('hidden');
+      } else if (it && it.isParkMC) {
+        e.fbOfficial.textContent = '대한파크골프협회 공식 규정·지침 기반 · 자체 제작 4지선다';
+        e.fbOfficial.classList.remove('hidden');
       } else if (it && it.isNat) {
         e.fbOfficial.innerHTML = '자체 핵심 연습 · 저작권 준수 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer">공식 기출 확인 (sqms.kspo.or.kr)</a>';
         e.fbOfficial.classList.remove('hidden');
@@ -466,9 +478,21 @@
       e.typeBadge.className = 'badge js-type-badge type-' + t;
       e.typeBadge.textContent = TYPE_LABEL[t] || t;
       e.catBadge.textContent = item.cat || '';
-      var hasBadge = !!(item.isNat || item.isWritten);
+      var hasBadge = !!(item.isNat || item.isWritten || item.isParkMC);
       e.srcBadge.classList.toggle('hidden', !hasBadge);
-      e.srcBadge.textContent = item.isWritten ? '필기 핵심 4지선다 · 자체 제작' : '자체 핵심 연습 · 저작권 준수';
+      e.srcBadge.textContent = item.isWritten ? '필기 핵심 4지선다 · 자체 제작'
+        : (item.isParkMC ? '파크골프 4지선다 · 자체 제작' : '자체 핵심 연습 · 저작권 준수');
+      if (e.priBadge) {
+        if (item.priority && PRIORITY_LABEL[item.priority]) {
+          e.priBadge.className = 'badge pri pri-' + item.priority + ' js-pri-badge';
+          e.priBadge.textContent = PRIORITY_LABEL[item.priority];
+          e.priBadge.setAttribute('title', '핵심 빈출 유형 · ' + PRIORITY_LABEL[item.priority]);
+        } else {
+          e.priBadge.className = 'badge pri js-pri-badge hidden';
+          e.priBadge.textContent = '';
+          e.priBadge.removeAttribute('title');
+        }
+      }
       e.numBadge.textContent = card.opts.numText || '';
       e.qText.textContent = item.q;
 
@@ -994,12 +1018,24 @@
   }
 
   /* ------------------------------------------------------------ 화면 2: 복습 · 문제은행 */
-  var R = { type: 'all', track: 'all', mode: 'all', kw: '', limit: 20, expanded: {} };
+  var R = { type: 'all', track: 'all', mode: 'all', kw: '', coreOnly: false, limit: 20, expanded: {} };
   var CURRENT_LIST = [];
 
   function getFiltered() {
-    var f = { type: R.type, track: R.track, mode: R.mode, kw: R.kw };
-    return ITEMS.filter(function (it) { return it.isPark && passes(it, f); });
+    var f = { type: R.type, track: R.track, mode: R.mode, kw: R.kw, coreOnly: R.coreOnly };
+    return ITEMS.filter(function (it) { return (it.isPark || it.isParkMC) && passes(it, f); });
+  }
+
+  function priorityBadgeHtml(it) {
+    if (!it || !it.priority || !PRIORITY_LABEL[it.priority]) return '';
+    return '<span class="badge pri pri-' + it.priority + '" title="핵심 빈출 유형 · ' + PRIORITY_LABEL[it.priority] + '" aria-label="핵심 빈출 유형 ' + PRIORITY_LABEL[it.priority] + '">' + PRIORITY_LABEL[it.priority] + '</span>';
+  }
+  function syncCoreChips(rowId, coreOnly) {
+    var row = $(rowId);
+    if (!row) return;
+    Array.prototype.forEach.call(row.querySelectorAll('button[data-core]'), function (b) {
+      b.classList.toggle('active', (b.dataset.core === 'core') === !!coreOnly);
+    });
   }
 
   function statusHtml(it) {
@@ -1036,6 +1072,7 @@
     }
     html += '<div class="bdRef">근거 · ' + esc(it.ref || '') + '</div>';
     if (it.isWritten) html += '<div class="bdRef">체육지도자 필기 핵심 개념 · 자체 제작 4지선다 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">공식 기출 다운로드 (sqms.kspo.or.kr)</a></div>';
+    if (it.isParkMC) html += '<div class="bdRef">대한파크골프협회 공식 규정·지침 기반 · 자체 제작 4지선다</div>';
     if (it.isNat) html += '<div class="bdRef">자체 핵심 연습 · 저작권 준수 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">공식 기출 확인 (sqms.kspo.or.kr)</a></div>';
     html += '<div class="bdActions"><button class="miniBtn" type="button" data-act="speak-detail" data-id="' + it.id + '" data-idle="🔊 문제·해설 듣기">🔊 문제·해설 듣기</button></div>';
     return html;
@@ -1046,6 +1083,8 @@
     $('cntOx').textContent = ITEM_COUNTS.parkOx;
     $('cntShort').textContent = ITEM_COUNTS.parkShort;
     $('cntOral').textContent = ITEM_COUNTS.parkOral;
+    if ($('cntMc')) $('cntMc').textContent = ITEM_COUNTS.parkMc;
+    if ($('cntPark')) $('cntPark').textContent = ITEM_COUNTS.parkTotal;
     $('cntBasic').textContent = getPool('basic').length;
     $('cntAdv').textContent = getPool('adv').length;
     $('cntCoach').textContent = getPool('coach').length;
@@ -1070,7 +1109,8 @@
     $('btnStartWrongPractice').textContent = '▶ 오답 노트 다시 풀기 (' + wn + ')';
     $('btnStartFavPractice').textContent = '▶ 즐겨찾기 복습 (' + fn + ')';
     $('taBest').textContent = '최고 ' + (S.bestTA.score || 0) + '점';
-    $('bankCount').textContent = '파크골프 814문항 · 파크구술 235';
+    $('bankCount').textContent = '파크골프 1,114문항 (4지선다 300) · 파크구술 235';
+    syncCoreChips('parkCoreChips', R.coreOnly);
   }
 
   function updateReviewStats() {
@@ -1082,6 +1122,7 @@
     Array.prototype.forEach.call($('typeChips').querySelectorAll('button'), function (b) { b.classList.toggle('active', b.dataset.type === R.type); });
     Array.prototype.forEach.call($('trackChips').querySelectorAll('button'), function (b) { b.classList.toggle('active', b.dataset.track === R.track); });
     Array.prototype.forEach.call($('modeChips').querySelectorAll('button'), function (b) { b.classList.toggle('active', b.dataset.mode === R.mode); });
+    syncCoreChips('parkCoreChips', R.coreOnly);
   }
 
   function renderReview() {
@@ -1104,6 +1145,7 @@
       html += '<span class="badge cat">' + esc(it.cat || '') + '</span>';
       var parkTrShort = shortTrackName(it.tr);
       if (parkTrShort !== it.cat) html += '<span class="badge cat">' + esc(parkTrShort) + '</span>';
+      html += priorityBadgeHtml(it);
       html += '<span class="bStatus">' + statusHtml(it) + '</span>';
       html += '</div>';
       html += '<div class="bQ">' + esc(it.q) + '</div>';
@@ -1122,6 +1164,7 @@
     if (R.track === 'oral') info += ' (파크구술 전용) · 파크골프 814 중 구술·면접';
     if (R.mode === 'wrong') info += ' · 오답 노트만';
     if (R.mode === 'fav') info += ' · 즐겨찾기만';
+    if (R.coreOnly) info += ' · 🔥 핵심 빈출만';
     if (R.kw) info += ' · 검색어 "' + R.kw + '"';
     $('searchInfo').textContent = info;
 
@@ -1135,7 +1178,7 @@
   }
 
   /* ------------------------------------------------------------ 화면 3: 생체 · 노인 · 유소년 필기 (4지선다) */
-  var WR = { subject: 'all', kw: '', limit: 20, expanded: {} };
+  var WR = { subject: 'all', kw: '', coreOnly: false, limit: 20, expanded: {} };
   var CURRENT_WR = [];
 
   function writtenSubjectItems(subject) {
@@ -1147,6 +1190,7 @@
   }
   function getWrittenFiltered() {
     var arr = writtenSubjectItems(WR.subject);
+    if (WR.coreOnly) arr = arr.filter(function (it) { return it.priority === 'core'; });
     if (WR.kw) arr = arr.filter(function (it) { return it._search.indexOf(WR.kw) >= 0; });
     return arr;
   }
@@ -1163,7 +1207,7 @@
       if (sp) sp.textContent = n;
       b.classList.toggle('active', ds === WR.subject);
     });
-    $('wrCount').textContent = '9과목 × 20 = ' + ITEM_COUNTS.written + '문항';
+    $('wrCount').textContent = '9과목 × 100 = ' + ITEM_COUNTS.written + '문항';
     var done = 0, c = 0, w = 0;
     Object.keys(S.hist).forEach(function (id) {
       var it = BY_ID[id];
@@ -1176,6 +1220,7 @@
       var curN = getWrittenFiltered().length;
       btn.textContent = WR.subject === 'practice' ? ('▶ 구술·실기 연습 풀기 (' + curN + '문항)') : ('▶ 4지선다 풀기 (' + curN + '문항)');
     }
+    syncCoreChips('wrCoreChips', WR.coreOnly);
   }
   function renderWritten() {
     renderWrittenHeader();
@@ -1198,6 +1243,7 @@
         html += '<span class="badge cat">' + esc(shortTrackName(it.tr)) + '</span>';
         html += '<span class="badge src">자체 핵심 연습 · 저작권 준수</span>';
       }
+      html += priorityBadgeHtml(it);
       html += '<span class="bStatus">' + statusHtml(it) + '</span>';
       html += '</div>';
       html += '<div class="bQ">' + esc(it.q) + '</div>';
@@ -1215,6 +1261,7 @@
     var info = '검색 결과 ' + CURRENT_WR.length + '문항 · ' + writtenSubjectLabel(WR.subject);
     if (WR.subject === 'practice') info += ' · 자체 핵심 연습(저작권 준수) · OX·단답·구술';
     else info += ' · 4지선다 ①~④ · 실제 기출 수준 자체 제작';
+    if (WR.coreOnly) info += ' · 🔥 핵심 빈출만';
     if (WR.kw) info += ' · 검색어 "' + WR.kw + '"';
     $('wrInfo').textContent = info;
     var more = $('btnWrLoadMore');
@@ -1708,7 +1755,7 @@
       if (LOCK.item) speakText(questionSpeechText(LOCK.item), $('btnSpeak'));
     });
     $('btnGoWrong').addEventListener('click', function () {
-      R.mode = 'wrong'; R.type = 'all'; R.track = 'all'; R.kw = ''; R.limit = 20;
+      R.mode = 'wrong'; R.type = 'all'; R.track = 'all'; R.kw = ''; R.coreOnly = false; R.limit = 20;
       $('searchInput').value = '';
       switchTab('review');
       if (!Object.keys(S.wrong).length) toast('아직 오답이 없어요. 틀린 문제가 생기면 여기에 모여요.');
@@ -1809,6 +1856,12 @@
       R.mode = b.dataset.mode; R.limit = 20;
       renderReview();
     });
+    $('parkCoreChips').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-core]') : null;
+      if (!b) return;
+      R.coreOnly = b.dataset.core === 'core'; R.limit = 20;
+      renderReview();
+    });
     $('btnLoadMore').addEventListener('click', function () { R.limit += 20; renderBankList(); });
     $('bankList').addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
@@ -1865,6 +1918,12 @@
       var b = e.target && e.target.closest ? e.target.closest('button[data-subject]') : null;
       if (!b) return;
       WR.subject = b.dataset.subject; WR.limit = 20;
+      renderWritten();
+    });
+    $('wrCoreChips').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-core]') : null;
+      if (!b) return;
+      WR.coreOnly = b.dataset.core === 'core'; WR.limit = 20;
       renderWritten();
     });
     $('btnWrittenQuiz').addEventListener('click', startWrittenQuiz);
