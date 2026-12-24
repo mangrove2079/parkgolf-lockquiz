@@ -9,8 +9,8 @@
      - HTML id 중복 0건 · 모든 getElementById("X") 대상 id 존재
      - 필수 UI id 존재 (잠금·복습·설정 화면)
      - 인라인 스크립트 문법(node --check)
-     - 문항 데이터 945 = OX 318 + 단답 315 + 구술·면접 312 · 기존 900문항 100% 보존 · 국가자격 45문항
-       (자체 핵심 연습 배지 + 공식 링크 https://sqms.kspo.or.kr)
+     - 문항 데이터 865 = OX 315 + 단답 303 + 구술·면접 247 (출처 정리 후: cert 822 + 국가자격 43)
+       · cert_bank_900.json 822문항 반영 · 금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 0건
   4. manifest.json 아이콘 · PNG 해상도
   5. 단일 실행 HTML(downloads/parkgolf-lockquiz.html) 존재·내용 일치
   6. GitHub Actions 워크플로 필수 단계 포함 · SYSTEM_ALERT_WINDOW 금지 가드 포함
@@ -205,40 +205,59 @@ def main():
 
     if bank:
         ox, sh, oral = bank.get("ox", []), bank.get("short", []), bank.get("oral", [])
-        if (len(ox), len(sh), len(oral)) == (318, 315, 312) and len(ox) + len(sh) + len(oral) == 945:
-            ok("문항 수: OX 318 · 단답 315 · 구술·면접 312 = 총 945 (기존 900 + 국가자격 45)")
+        if (len(ox), len(sh), len(oral)) == (315, 303, 247) and len(ox) + len(sh) + len(oral) == 865:
+            ok("문항 수: OX 315 · 단답 303 · 구술·면접 247 = 총 865 (파크골프 822 + 국가자격 43)")
         else:
             fail(f"문항 수 불일치: {len(ox)} / {len(sh)} / {len(oral)}")
         allids = [x["id"] for t in (ox, sh, oral) for x in t]
-        if len(set(allids)) == 945:
-            ok("문항 id 945개 전부 고유")
+        if len(set(allids)) == 865:
+            ok("문항 id 865개 전부 고유")
         else:
             fail(f"문항 id 중복: {len(allids) - len(set(allids))}건")
-        # 기존 900문항 id 연속성 (ox1~ox300, sh1~sh300, or1~or300)
-        ok_orig = (
-            all(f"ox{i}" in allids for i in range(1, 301)) and
-            all(f"sh{i}" in allids for i in range(1, 301)) and
-            all(f"or{i}" in allids for i in range(1, 301))
-        )
-        (ok if ok_orig else fail)("기존 900문항(ox1~300·sh1~300·or1~300) 100% 보존" if ok_orig else "기존 900문항 누락")
+        # 출처 정리: 금지 키워드 잔존 0건 (대소문자 무관, 전 필드 검사)
+        banned_terms = ("khs_lab", "khs", "국민건강안전연구소", "스포츠안전재단", "안전교실", "ep.")
+        source_keys = ("q", "a", "exp", "point", "ref", "src", "source", "basis")
+        banned_hits = []
+        for t in (ox, sh, oral):
+            for x in t:
+                for k in source_keys:
+                    v = x.get(k)
+                    if isinstance(v, str) and any(w in v.lower() for w in banned_terms):
+                        banned_hits.append(x.get("id") + ":" + k)
+        (ok if not banned_hits else fail)("금지 출처 키워드(KHS_LAB·스포츠안전재단·안전교실·EP.) 잔존 0건" if not banned_hits else f"금지 출처 잔존: {banned_hits[:5]}")
+        # 원본 cert_bank_900.json(출처 정리 후 822문항) 100% 반영
+        cert_raw = json.loads((ROOT / "data/cert_bank_900.json").read_text(encoding="utf-8"))
+        cert_ids = [x["id"] for tp in ("ox", "short", "oral") for x in cert_raw[tp]]
+        cert_total = len(cert_ids)
+        idset = set(allids)
+        if cert_total == 822 and all(i in idset for i in cert_ids):
+            ok("cert_bank_900.json 822문항 100% 앱에 반영")
+        else:
+            fail(f"cert_bank_900.json 반영 이상: {cert_total}문항 / 누락 {sum(1 for i in cert_ids if i not in idset)}개")
         nat = [x for t in (ox, sh, oral) for x in t if x.get("src")]
         trc = Counter(x.get("tr") for x in nat)
-        if len(nat) == 45 and trc == Counter({"life": 15, "senior": 15, "youth": 15}):
-            ok("국가자격 연습 45문항 (생활 15 · 노인 15 · 유소년 15)")
+        if len(nat) == 43 and trc == Counter({"life": 14, "senior": 15, "youth": 14}):
+            ok("국가자격 연습 43문항 (생활 14 · 노인 15 · 유소년 14)")
         else:
             fail(f"국가자격 문항 분포 이상: {len(nat)} {dict(trc)}")
         if all(x.get("src") == "자체 핵심 연습 · 저작권 준수" and x.get("official", "").startswith("https://sqms.kspo.or.kr") for x in nat):
-            ok("국가자격 45문항 모두 '자체 핵심 연습 · 저작권 준수' 배지 + sqms.kspo.or.kr 공식 링크")
+            ok("국가자격 43문항 모두 '자체 핵심 연습 · 저작권 준수' 배지 + sqms.kspo.or.kr 공식 링크")
         else:
             fail("국가자격 문항 배지/공식 링크 누락")
+        if "nlife-or4" not in idset and "nyouth-or4" not in idset:
+            ok("KHS_LAB 근거 2문항(nlife-or4 · nyouth-or4) 삭제 확인")
+        else:
+            fail("nlife-or4 / nyouth-or4 가 아직 남아 있음")
         tr_all = Counter(x.get("tr") for t in (ox, sh, oral) for x in t)
-        expect_tr = Counter({"p2": 450, "p1": 150, "judge": 300, "life": 15, "senior": 15, "youth": 15})
+        expect_tr = Counter({"p2": 375, "p1": 150, "judge": 297, "life": 14, "senior": 15, "youth": 14})
         if tr_all == expect_tr:
-            ok("트랙 분포: 지도사 2급 450 · 지도사 1급 150 · 심판 300 · 생활 15 · 노인 15 · 유소년 15")
+            ok("트랙 분포: 지도사 2급 375 · 지도사 1급 150 · 심판 297 · 생활 14 · 노인 15 · 유소년 14")
         else:
             fail(f"트랙 분포 이상: {dict(tr_all)}")
-        if stats and stats.get("total") == 945 and stats.get("original_900_preserved") is True:
-            ok("bank_stats.json 이 은행 데이터와 일치(945 · 원본 900 보존)")
+        if (stats and stats.get("total") == 865 and stats.get("source_cert_preserved") is True
+                and stats.get("cert_bank_items") == 822 and stats.get("national_items") == 43
+                and stats.get("banned_source_hits") == 0):
+            ok("bank_stats.json 이 은행 데이터와 일치(865 · cert 822+국가 43 · 금지 출처 0)")
         else:
             fail("bank_stats.json 불일치")
         # 각 문항 필수 필드
@@ -256,7 +275,7 @@ def main():
         if bad:
             fail(f"필수 필드 누락 문항 {len(bad)}개: {bad[:5]}")
         else:
-            ok("945문항 필수 필드(질문·분야·근거·해설/정답/모범답안·포인트) 완비")
+            ok("865문항 필수 필드(질문·분야·근거·해설/정답/모범답안·포인트) 완비")
 
     for i, sc in enumerate(js_scripts):
         bad_ctrl = [c for c in sc if ord(c) < 32 and c not in "\n\r\t"]
@@ -303,6 +322,22 @@ def main():
                  'rel="apple-touch-icon"', "serviceWorker.register('./sw.js')",
                  "#0B3D2E", "#D4AF37", "#F8F4E8", "sqms.kspo.or.kr"]:
         (ok if need in html else fail)(f"필수 요소 포함: {need[:56]}" if need in html else f"필수 요소 누락: {need}")
+    # 네이티브 한국어 읽어주기 (v2) 정적 확인
+    tts_marks = [
+        ("capPlugin('TextToSpeech')", "Capacitor TextToSpeech 플러그인 호출"),
+        ("lang: 'ko-KR', rate: 0.95, pitch: 1.0, volume: 1.0, category: 'ambient'", "네이티브 TTS 옵션 ko-KR·0.95·1.0·ambient"),
+        ("typeof T.stop === 'function'", "TTS 정지 stop() 호출"),
+        ("typeof window.speechSynthesis !== 'undefined'", "Web Speech 폴백 분기"),
+        ("이 기기에서는 읽어주기를 지원하지 않아요.", "둘 다 없을 때만 안내 토스트"),
+        ("function cleanTtsText", "읽어주기 텍스트 정제 함수"),
+        ('js-fb-speak', "해설·모범 답안 읽기 버튼"),
+    ]
+    for mark, label in tts_marks:
+        (ok if mark in html else fail)(f"TTS: {label}" if mark in html else f"TTS 누락: {label} ({mark})")
+    if html.count("js-fb-speak") >= 3:
+        ok("TTS: 공용 카드 2개(잠금·연습) 피드백 읽기 버튼 마크업 포함")
+    else:
+        fail("TTS: 피드백 읽기 버튼 마크업 부족")
 
     print("== 4. manifest.json / capacitor.config.json / package.json 내용 ==")
     if manifest:
@@ -334,7 +369,7 @@ def main():
     if cfg:
         checks = [
             (cfg.get("appId") == "com.khslab.parkgolflockquiz", "appId = com.khslab.parkgolflockquiz"),
-            (cfg.get("appName") == "파크골프 자격증 잠금퀴즈", "appName = 파크골프 자격증 잠금퀴즈"),
+            (cfg.get("appName") == "파크퀴즈", "appName = 파크퀴즈 (런처 이름 4자)"),
             (cfg.get("webDir") == "www", "webDir = www"),
             (cfg.get("android", {}).get("allowMixedContent") is False, "android.allowMixedContent = false"),
         ]
@@ -343,13 +378,18 @@ def main():
     if pkg:
         deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
         for name, ver in [("@capacitor/core", "^6.2.4"), ("@capacitor/cli", "^6.2.4"), ("@capacitor/android", "^6.2.4"),
-                          ("@capacitor/local-notifications", "^6.1.3"), ("@capacitor/filesystem", "^6.0.4"), ("@capacitor/share", "^6.0.4")]:
+                          ("@capacitor/local-notifications", "^6.1.3"), ("@capacitor/filesystem", "^6.0.4"), ("@capacitor/share", "^6.0.4"),
+                          ("@capacitor-community/text-to-speech", "^5.1.0")]:
             (ok if deps.get(name) == ver else fail)(f"package.json 의존성: {name} {deps.get(name, '없음')}" + ("" if deps.get(name) == ver else f" (기대 {ver})"))
         lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))
         pk = lock.get("packages", {})
-        for name, want in [("@capacitor/local-notifications", "6.1.3"), ("@capacitor/filesystem", "6.0.4"), ("@capacitor/share", "6.0.4"), ("@capacitor/android", "6.2.4"), ("@capacitor/core", "6.2.4")]:
+        for name, want in [("@capacitor/local-notifications", "6.1.3"), ("@capacitor/filesystem", "6.0.4"), ("@capacitor/share", "6.0.4"), ("@capacitor/android", "6.2.4"), ("@capacitor/core", "6.2.4"),
+                           ("@capacitor-community/text-to-speech", "5.1.0")]:
             got = pk.get("node_modules/" + name, {}).get("version")
             (ok if got == want else fail)(f"package-lock: {name} {got}" + ("" if got == want else f" (기대 {want})"))
+        tts_lock = pk.get("node_modules/@capacitor-community/text-to-speech", {})
+        peer = (tts_lock.get("peerDependencies") or {}).get("@capacitor/core")
+        (ok if peer == "^6.0.0" else fail)(f"TTS 플러그인 Capacitor 6 호환 peer dep: @capacitor/core {peer} (기대 ^6.0.0)")
 
     print("== 5. 아이콘 해상도 ==")
     try:
@@ -384,8 +424,8 @@ def main():
         else:
             fail("단일 HTML 내용 누락")
         bank_single = json.loads(re.search(r'<script id="bankData" type="application/json">(.*?)</script>', st, re.S).group(1))
-        if sum(len(v) for v in bank_single.values()) == 945:
-            ok("단일 HTML 문항 945개 포함")
+        if sum(len(v) for v in bank_single.values()) == 865:
+            ok("단일 HTML 문항 865개 포함")
         else:
             fail("단일 HTML 문항 수 불일치")
     else:
@@ -401,9 +441,31 @@ def main():
         ("patch_launcher_icons" in patch_src, "런처 아이콘 교체 포함"),
         ("android.permission.ACCESS_FINE_LOCATION" not in patch_src, "위치 권한 없음"),
         ("DISABLE_KEYGUARD" in patch_src, "DISABLE_KEYGUARD 금지 목록 포함"),
+        ("LAUNCHER_APP_NAME = \"파크퀴즈\"" in patch_src and "def patch_app_name" in patch_src, "런처 이름 app_name = 파크퀴즈 패치 포함"),
     ]
     for cond, label in checks:
         (ok if cond else fail)(label)
+    # patch_app_name 실제 동작 검증 (임시 strings.xml)
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("patch_android_manifest", str(ROOT / "scripts/patch-android-manifest.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            (tdir / "values").mkdir(parents=True)
+            (tdir / "values/strings.xml").write_text(
+                '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+                '    <string name="app_name">파크골프 자격증 잠금퀴즈</string>\n'
+                '    <string name="title_activity_main">파크골프 자격증 잠금퀴즈</string>\n'
+                '    <string name="package_name">com.khslab.parkgolflockquiz</string>\n</resources>\n', encoding="utf-8")
+            mod.patch_app_name(tdir)
+            st = (tdir / "values/strings.xml").read_text(encoding="utf-8")
+            ok_bool = ('<string name="app_name">파크퀴즈</string>' in st and '<string name="title_activity_main">파크퀴즈</string>' in st
+                       and 'com.khslab.parkgolflockquiz' in st)
+            (ok if ok_bool else fail)("patch_app_name() 동작: strings.xml app_name → 파크퀴즈" if ok_bool else f"patch_app_name() 결과 이상: {st[:200]}")
+    except Exception as e:
+        fail(f"patch_app_name() 동작 검증 실패: {e}")
 
     print("\n================ 결과 ================")
     print(f"통과 {len(PASSES)}건 / 실패 {len(ERRORS)}건")

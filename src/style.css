@@ -242,6 +242,8 @@ html[data-theme="dark"] .primaryBtn { color: #1A1405; }
 .fbRef { margin-top: 7px; font-size: .7em; color: var(--muted); }
 .fbOfficial { margin-top: 6px; font-size: .76em; }
 .fbOfficial a { color: var(--gold); font-weight: 700; }
+.fbSpeak { margin-top: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-size: .78em; font-weight: 800; }
+.fbSpeak.speaking { border-color: var(--gold); color: var(--gold); animation: pulse 1s infinite; }
 
 .selfGrade { display: flex; gap: 10px; margin-top: 12px; }
 .gradeBtn { flex: 1; padding: 15px 8px; border-radius: 15px; font-size: 1em; font-weight: 900; border: 1.5px solid; }
@@ -345,6 +347,8 @@ html[data-theme="light"] .chip.active { color: #FFFDF7; }
   color: var(--text); font-size: .74em; font-weight: 800;
 }
 .miniBtn.gold { border-color: var(--gold); color: var(--gold); background: var(--cream-soft); }
+.miniBtn.speaking { border-color: var(--gold); color: var(--gold); animation: pulse 1s infinite; }
+.bdActions { margin-top: 9px; }
 .bDetail { margin-top: 11px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: .85em; line-height: 1.65; }
 .bDetail .bdAns { font-weight: 800; color: var(--gold); margin-bottom: 5px; }
 .bDetail .bdAns b { color: var(--gold); }

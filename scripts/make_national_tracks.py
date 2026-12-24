@@ -63,9 +63,6 @@ life = [
     oral(3, "life", LIFE, "운동 중 탈수 예방을 위한 수분 섭취 지도 방법을 설명해 주세요.",
          "<b>운동 전</b> 1~2시간 전에 물을 조금씩 마셔요.<br><b>운동 중</b> 갈증을 기다리지 말고 15~20분마다 물을 나눠 마셔요.<br><b>운동 후</b> 땀으로 잃은 만큼 물과 전해질을 보충해요.<br><b>주의</b> 어지럼증·두통이 있으면 멈추고 시원한 곳에서 쉬어요.",
          "전·중·후 시점별 섭취와 '갈증 전에 나눠 마시기'를 말하는지.", "운동과 수분 · 자체 연습"),
-    oral(4, "life", LIFE, "스포츠지도자로서 참가자의 안전을 위해 운동 전에 확인해야 할 사항을 설명해 주세요.",
-         "<b>건강 확인</b> 질환·복용 약·최근 부상·병력을 확인해요.<br><b>환경·장비</b> 시설과 보호장비 상태를 점검해요.<br><b>응급 대비</b> 119 연락처, 자동심장충격기(AED) 위치, 비상 연락처를 확인해요.<br><b>중단 신호 안내</b> 통증·어지럼증·가슴 답답함·숨참이 있으면 즉시 멈추라고 알려 줘요.",
-         "건강 확인·환경 점검·응급 대비·중단 신호 안내가 모두 들어 있는지.", "KHS_LAB 안전 지도 원칙"),
 ]
 
 senior = [
@@ -137,22 +134,25 @@ youth = [
     oral(3, "youth", YOUTH, "유소년 지도에서 실패를 두려워하는 아동을 어떻게 지도할지 설명해 주세요.",
          "<b>부담 낮추기</b> 쉬운 단계부터 성공 경험을 만들어요.<br><b>칭찬</b> 결과가 아니라 노력과 과정을 칭찬해요.<br><b>피드백</b> 구체적이고 짧게, 다음에 할 한 가지를 알려 줘요.<br><b>안전 분위기</b> 아이를 놀리거나 비교하지 않고, 작은 통증도 말해도 된다는 신뢰를 만들어요.",
          "성공 경험·과정 칭찬·구체적 피드백·안전한 분위기를 말하는지.", "유소년 지도법 · 자체 연습"),
-    oral(4, "youth", YOUTH, "유소년 지도자에게 체육활동 중 꼭 지켜야 할 안전 수칙과 중단 신호를 설명해 주세요.",
-         "<b>사전</b> 준비운동, 건강 상태 확인, 규칙 안내.<br><b>중</b> 규칙적인 휴식과 수분 섭취, 더위·추위에 강도 조절.<br><b>중단 신호</b> 어지럼증·구토·가슴 통증·심한 통증·의식 변화가 있으면 즉시 중단하고 보호자와 119에 연락해요.<br><b>기록</b> 부상이 생기면 경위를 기록하고 지도자에게 알려요.",
-         "사전·중·중단 신호·기록을 빠짐없이 말하는지.", "KHS_LAB 안전 지도 원칙"),
 ]
 
 out = {"life": life, "senior": senior, "youth": youth, "meta": {"src": SRC, "official": OFFICIAL,
        "labels": {"life": "생활스포츠지도사 2급", "senior": "노인스포츠지도사", "youth": "유소년스포츠지도사"},
        "note": "국가자격증 3트랙은 공단 기출 원문이 아닌 자체 제작 핵심 연습 문항입니다. 공식 일정·기출은 sqms.kspo.or.kr 에서 확인하세요."}}
 
-# 자체 검증
+# 자체 검증 (2026-12-24: 지도 원칙 출처가 특정 기관·안전교실에 연결된 2문항 제외)
+EXPECT_TYPES = {
+    "life": {"ox": 6, "short": 5, "oral": 3},
+    "senior": {"ox": 6, "short": 5, "oral": 4},
+    "youth": {"ox": 6, "short": 5, "oral": 3},
+}
 ids = set()
 for tr in ("life", "senior", "youth"):
     arr = out[tr]
-    assert len(arr) == 15, (tr, len(arr))
+    exp = EXPECT_TYPES[tr]
+    assert len(arr) == sum(exp.values()), (tr, len(arr))
     types = [x["type"] for x in arr]
-    assert types.count("ox") == 6 and types.count("short") == 5 and types.count("oral") == 4, (tr, types)
+    assert types.count("ox") == exp["ox"] and types.count("short") == exp["short"] and types.count("oral") == exp["oral"], (tr, types)
     for x in arr:
         assert x["id"] not in ids, x["id"]; ids.add(x["id"])
         assert x["q"].strip() and x["ref"].strip() and x["src"] == SRC

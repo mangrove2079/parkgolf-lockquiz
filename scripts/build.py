@@ -2,24 +2,28 @@
 """「파크골프 자격증 잠금퀴즈」 단일 HTML 빌드 스크립트.
 
 입력:
-  data/cert_bank_900.json     기존 900문항 (OX 300 · 단답 300 · 구술 300) — 100% 그대로 보존
-  data/national_tracks.json   국가자격증 3트랙 자체 연습 45문항 (생활 15 · 노인 15 · 유소년 15)
+  data/cert_bank_900.json    파크골프 문제은행 (2026-12-24 출처 정리 후 822문항: OX 297 · 단답 288 · 구술 237)
+  data/national_tracks.json   국가자격증 3트랙 자체 연습 43문항 (생활 14 · 노인 15 · 유소년 14)
   src/index.html · src/style.css · src/app.js
 출력:
   www/index.html                              Capacitor www (manifest·SW 연결 유지)
   ../../downloads/parkgolf-lockquiz.html      단일 실행 HTML (외부 CDN 0, 100% 오프라인)
   data/bank_stats.json                        문항 분포 통계(보고서용)
 
-트랙 매핑(기존 900문항):
+트랙 매핑(파크골프 문제은행):
   - cat == '지도자'  → p2  (파크골프 지도사 2급)
   - cat == '심판'    → judge (파크골프 심판)
   - cat == '경기규칙' → 유형별 심화 점수 상위 50문항은 p1(파크골프 지도사 1급: 심화 경기규칙·운영/판정),
-                        나머지 50문항은 p2(지도사 2급: 기초 경기규칙)
+                        나머지는 p2(지도사 2급: 기초 경기규칙)
 """
 import json
 import re
 from collections import Counter
 from pathlib import Path
+
+# 2026-12-24 지시: 특정 기관·안전교실 출처가 붙은 문항은 싣지 않는다 (대소문자 무관)
+BANNED_SOURCE_TERMS = ("khs_lab", "khs", "국민건강안전연구소", "스포츠안전재단", "안전교실", "ep.")
+SOURCE_FIELDS = ("q", "a", "exp", "point", "ref", "src", "source", "basis")
 
 ROOT = Path(__file__).resolve().parent.parent
 DL = ROOT.parent.parent / "downloads"
@@ -48,7 +52,7 @@ def prepare_items(cert, nat):
     split_stats = {}
     for tp in ("ox", "short", "oral"):
         arr = cert[tp]
-        assert len(arr) == 300, (tp, len(arr))
+        assert arr, (tp, len(arr))
         rules = [x for x in arr if x["cat"] == "경기규칙"]
         scored = sorted(rules, key=lambda x: (-adv_score(x), idnum(x)))
         p1_ids = {x["id"] for x in scored[:50]}
@@ -96,11 +100,24 @@ def prepare_items(cert, nat):
             if x.get("src"):
                 assert x["src"] == "자체 핵심 연습 · 저작권 준수"
 
-    # 기존 900문항 100% 보존 확인
-    orig_ids = {x["id"] for tp in ("ox", "short", "oral") for x in cert[tp]}
-    assert orig_ids <= ids, "기존 900문항 id 누락"
-    assert len(out["ox"]) == 300 + 18 and len(out["short"]) == 300 + 15 and len(out["oral"]) == 300 + 12, (
-        len(out["ox"]), len(out["short"]), len(out["oral"]))
+    # 입력 문제은행 그대로 보존 확인
+    cert_ids = {x["id"] for tp in ("ox", "short", "oral") for x in cert[tp]}
+    assert cert_ids <= ids, "cert_bank_900.json 문항 id 누락"
+    nat_expected = Counter(x["type"] for tr in ("life", "senior", "youth") for x in nat[tr])
+    assert len(out["ox"]) == len(cert["ox"]) + nat_expected["ox"], len(out["ox"])
+    assert len(out["short"]) == len(cert["short"]) + nat_expected["short"], len(out["short"])
+    assert len(out["oral"]) == len(cert["oral"]) + nat_expected["oral"], len(out["oral"])
+
+    # 출처 정리 가드: 금지 출처 키워드가 한 문항도 남아 있으면 빌드 실패
+    for tp in ("ox", "short", "oral"):
+        for x in out[tp]:
+            for k in SOURCE_FIELDS:
+                v = x.get(k)
+                if not isinstance(v, str):
+                    continue
+                low = v.lower()
+                for w in BANNED_SOURCE_TERMS:
+                    assert w not in low, f"금지 출처 '{w}' 잔존: {x['id']} ({k})"
 
     # 트랙별 분포
     tr_counts = Counter(x["tr"] for tp in out.values() for x in tp)
@@ -114,8 +131,11 @@ def prepare_items(cert, nat):
         "type_by_track": {tp: dict(type_tr[tp]) for tp in type_tr},
         "basic_split": split_stats,
         "national": {tr: len(nat[tr]) for tr in ("life", "senior", "youth")},
+        "cert_bank_items": sum(len(cert[tp]) for tp in ("ox", "short", "oral")),
+        "national_items": sum(nat_expected.values()),
         "ids_unique": len(ids) == len(out["ox"]) + len(out["short"]) + len(out["oral"]),
-        "original_900_preserved": True,
+        "source_cert_preserved": True,
+        "banned_source_hits": 0,
     }
     return out, stats
 

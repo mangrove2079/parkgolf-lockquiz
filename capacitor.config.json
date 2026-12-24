@@ -1,6 +1,6 @@
 {
   "appId": "com.khslab.parkgolflockquiz",
-  "appName": "파크골프 자격증 잠금퀴즈",
+  "appName": "파크퀴즈",
   "webDir": "www",
   "android": {
     "allowMixedContent": false

@@ -3,8 +3,8 @@
 > 잠금화면처럼 매일 푸는 **파크골프 지도사 2급 · 지도사 1급 · 심판 · 생활스포츠지도사 2급 · 노인스포츠지도사 · 유소년스포츠지도사** 문제은행 앱
 
 - 앱 ID: `com.khslab.parkgolflockquiz`
-- 앱 이름: `파크골프 자격증 잠금퀴즈`
-- 버전: `1.0.0`
+- 앱 이름(런처): `파크퀴즈` · 문서·스토어 제목: `파크골프 자격증 잠금퀴즈`
+- 버전: `1.0.0` (v2 빌드: 네이티브 한국어 읽어주기)
 - 배포 형태: **Capacitor 6.2.4** 안드로이드 앱 + **단일 실행 HTML**(외부 CDN 0, 100% 오프라인)
 - 문의: `khslab@naver.com`
 
@@ -17,7 +17,7 @@ Play Store 심사 리스크가 큰 `SYSTEM_ALERT_WINDOW`(다른 앱 위에 표�
 대신 **풀스크린 잠금화면 UX + 밀어서 해제 + 정해진 시간 로컬 알림(탭하면 오늘의 1문제 잠금화면이 바로 열림)** 방식입니다.
 
 ### 화면 3개
-1. **🔒 잠금 퀴즈** — 실시간 큰 디지털 시계(`HH:MM`)·날짜·오늘 목표 진행률(`3 / 10 문제`)·연속 학습일(`🔥 N일째`) / 큰 문제 카드(유형·분야 배지) / OX는 큰 `O`·`X` 버튼, 단답은 입력+`정답 확인`+자가 채점(`알았음`/`헷갈림`), 구술은 `구술 · 면접` 전용 UX(생각 시간 30초 타이머 → `모범 답안 · 핵심 키워드 보기` → `합격 감!`/`다시 연습`) / 하단 `☆ 복습함`·`🔊 읽어주기(Web Speech)`·`✗ 오답 노트` / 카드 왼쪽 스와이프 또는 **밀어서 잠금 해제** 바(탭도 가능)
+1. **🔒 잠금 퀴즈** — 실시간 큰 디지털 시계(`HH:MM`)·날짜·오늘 목표 진행률(`3 / 10 문제`)·연속 학습일(`🔥 N일째`) / 큰 문제 카드(유형·분야 배지) / OX는 큰 `O`·`X` 버튼, 단답은 입력+`정답 확인`+자가 채점(`알았음`/`헷갈림`), 구술은 `구술 · 면접` 전용 UX(생각 시간 30초 타이머 → `모범 답안 · 핵심 키워드 보기` → `합격 감!`/`다시 연습`) / 피드백의 `🔊 해설 듣기`·`🔊 모범 답안 듣기`(읽어주기 텍스트 정제: HTML·이모지 제거, OX→오 엑스) / 하단 `☆ 복습함`·`🔊 읽어주기(Android 네이티브 TTS → Web Speech 폴백 · 버튼으로 정지)`·`✗ 오답 노트` / 카드 왼쪽 스와이프 또는 **밀어서 잠금 해제** 바(탭도 가능)
 2. **📚 복습 · 문제은행** — 유형 필터(`전체·OX·단답·구술 · 면접`) + 분야(트랙) 필터 6종 + `오답 노트`·`즐겨찾기`·키워드 검색 / 정답률·완료율 통계 바 / `▶ 오답 노트 다시 풀기`·`▶ 즐겨찾기 복습` / **60초 OX 타임어택**(콤보 보너스 최대 +20, 최고 기록 저장) / 문제 목록(정답·해설 펼치기, ▶ 풀기, ☆ 복습함)
 3. **⏰ 알림 · 설정** — 하루 목표(`5/10/20/30문제`), 알림 시간 최대 3개 ON/OFF(`@capacitor/local-notifications`), 야간 다크(OLED)·에메랄드·크림 라이트 테마, 글자 크기 3단계(`보통·크게·아주 크게`), 국가자격증 공식 기출·일정 링크 카드(`sqms.kspo.or.kr`), `khslab@naver.com` 문의, **학습 기록 JSON 백업·복원**
 
@@ -28,27 +28,28 @@ Play Store 심사 리스크가 큰 `SYSTEM_ALERT_WINDOW`(다른 앱 위에 표�
 
 ---
 
-## 2. 문항 구성 (총 945문항 · 100% 오프라인 내장)
+## 2. 문항 구성 (총 865문항 · 100% 오프라인 내장)
 
 | 구분 | 수량 | 비고 |
 |---|---:|---|
-| 기존 900문항 | 900 | `work/parkgolf-store-assets/v15-cert-bank/cert_bank_900.json` 을 **질문·정답·해설·포인트까지 100% 그대로** 탑재 (OX 300 · 단답 300 · 구술 300) |
-| 국가자격 연습 | 45 | 생활스포츠지도사 2급 15 · 노인스포츠지도사 15 · 유소년스포츠지도사 15 (각 OX 6·단답 5·구술 4) |
-| **합계** | **945** | OX 318 · 단답 315 · 구술·면접 312 |
+| 파크골프 문제은행 | 822 | 2026-12-24 출처 정리 후 `data/cert_bank_900.json` (OX 297 · 단답 288 · 구술 237) — 질문·정답·해설·포인트 그대로 탑재 |
+| 국가자격 연습 | 43 | 생활스포츠지도사 2급 14 · 노인스포츠지도사 15 · 유소년스포츠지도사 14 (OX 6·단답 5·구술 3/4/3) |
+| **합계** | **865** | OX 315 · 단답 303 · 구술·면접 247 |
 
 ### 분야(트랙) 필터 — 잠금 퀴즈 · 복습 문제은행 공통
 | 트랙 | 문항 수 | 매핑 |
 |---|---:|---|
-| 전체 | 945 | 전체 문제은행 |
-| **파크골프 지도사 2급** | 450 | 기존 `지도자` 300 + 기초 `경기규칙` 150 |
-| **파크골프 지도사 1급** | 150 | 기존 심화 `경기규칙` 150 (운영/판정·분쟁·벌칙·대회 규정 중심 키워드 상위 50문항씩) |
-| **파크골프 심판** | 300 | 기존 `심판` 300 |
-| **생활스포츠지도사 2급** | 15 | 자체 핵심 연습 · 저작권 준수 |
+| 전체 | 865 | 전체 문제은행 |
+| **파크골프 지도사 2급** | 375 | `지도자` 226 + 기초 `경기규칙` 149 |
+| **파크골프 지도사 1급** | 150 | 심화 `경기규칙` 150 (유형별 상위 50문항) |
+| **파크골프 심판** | 297 | `심판` 297 |
+| **생활스포츠지도사 2급** | 14 | 자체 핵심 연습 · 저작권 준수 |
 | **노인스포츠지도사** | 15 | 자체 핵심 연습 · 저작권 준수 |
-| **유소년스포츠지도사** | 15 | 자체 핵심 연습 · 저작권 준수 |
+| **유소년스포츠지도사** | 14 | 자체 핵심 연습 · 저작권 준수 |
 
 > ⚠️ **저작권 준수**: 국민체육진흥공단 스포츠지도사(`sqms.kspo.or.kr`) 기출 PDF 원문은 전재하지 않았습니다.
-> 국가자격 45문항은 일반 체육·스포츠지도 원리와 공개 안내(예: 실기·구술 각각 만점의 70% 이상 합격)를 바탕으로 만든 **자체 연습 문항**이며, 앱 안에 `자체 핵심 연습 · 저작권 준수` 배지와 공식 링크가 붙습니다.
+> 2026-12-24 사용자 지시로 `KHS_LAB`·`KHS`·`국민건강안전연구소`·`스포츠안전재단`·`안전교실`·`EP.` 키워드가 붙은 문항 80개(파크골프 78 + 국가자격 2: `nlife-or4`·`nyouth-or4`)를 제외했습니다. `scripts/build.py` 가 출처 정리 가드로 잔존 0건을 강제합니다.
+> 국가자격 43문항은 일반 체육·스포츠지도 원리와 공개 안내(예: 실기·구술 각각 만점의 70% 이상 합격)를 바탕으로 만든 **자체 연습 문항**이며, 앱 안에 `자체 핵심 연습 · 저작권 준수` 배지와 공식 링크가 붙습니다.
 > 공식 기출·일정은 설정 화면 링크(또는 아래)에서 확인하세요.
 > - https://sqms.kspo.or.kr/main/main.kspo
 > - https://sqms.kspo.or.kr/info/licenseInfo.kspo
@@ -86,12 +87,12 @@ python3 scripts/build.py                  # HTML 재빌드
 
 ### 3-4. 자동 테스트 · 패키지 검증
 ```bash
-# jsdom 기능 테스트 (269개 체크)
+# jsdom 기능 테스트 (319개 체크)
 /workspace/.tools/nodejs/nodejs/bin/node tests/test_lockquiz.js
 # 패키지 무결성 점검
 python3 scripts/verify-package.py
 ```
-- jsdom 테스트 항목: 945문항 전수 무결성(기존 900문항 원본과 100% 동일성 포함) · OX/단답/구술 풀이 · 자가 채점 · 오답 노트 · 복습함 · 스트릭 · 복습/문제은행 필터(유형 4 × 트랙 7 × 모드 3)·검색·통계 · 연습 플레이어 · 60초 OX 타임어택(콤보·최고 기록) · 알림 설정 저장 + 네이티브 플러그인 스텁 호출 · 다크/라이트/글씨 3단계 · JSON 백업/복원 3단 경로 · 잠금 분야 시트 · 목표 달성·보너스 · localStorage 영속성.
+- jsdom 테스트 항목: 865문항 전수 무결성(cert 822문항 100% 동일성 · 금지 출처 키워드 0건) · OX/단답/구술 풀이 · 자가 채점 · 오답 노트 · 복습함 · 스트릭 · 네이티브 TTS 스텁 호출·정지·옵션(ko-KR 0.95/1.0/ambient)·Web Speech 폴백·텍스트 정제(OX→오 엑스·HTML/이모지 제거)·해설/모범 답안 읽기 · 복습/문제은행 필터(유형 4 × 트랙 7 × 모드 3)·검색·통계 · 연습 플레이어 · 60초 OX 타임어택(콤보·최고 기록) · 알림 설정 저장 + 네이티브 플러그인 스텁 호출 · 다크/라이트/글씨 3단계 · JSON 백업/복원 3단 경로 · 잠금 분야 시트 · 목표 달성·보너스 · localStorage 영속성.
 
 ---
 
@@ -121,6 +122,7 @@ python3 scripts/verify-package.py
 ### `scripts/patch-android-manifest.py` 가 하는 일
 - 권한 추가(중복 없이 정확히 1회): `INTERNET`, `POST_NOTIFICATIONS`(Android 13+ 알림), `RECEIVE_BOOT_COMPLETED`(재부팅 후 예약 알림 복원).
 - **금지 권한 0건 검사**: `SYSTEM_ALERT_WINDOW`, `USE_FULL_SCREEN_INTENT`, `DISABLE_KEYGUARD`, `WRITE_SETTINGS`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `REQUEST_INSTALL_PACKAGES`, `QUERY_ALL_PACKAGES` — 앱 매니페스트와 `node_modules/@capacitor/*` 플러그인 매니페스트에 하나라도 있으면 **즉시 실패**합니다.
+- **런처 이름**: `strings.xml` 의 `app_name`·`title_activity_main` 을 `파크퀴즈`(4자)로 패치합니다(`capacitor.config.json` `appName` 도 `파크퀴즈`).
   - 참고: `@capacitor/local-notifications` 자체 매니페스트가 `WAKE_LOCK` 과 알림 복원 리시버(`com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver`)를 병합합니다. 그래서 이 스크립트는 리시버를 따로 넣지 않습니다(중복·오타 방지).
 - 런처 아이콘 교체: `resources/icon.png`(3D 에메랄드·골드 자물쇠+골프공)로 `mipmap-*` 의 `ic_launcher`·`ic_launcher_round`·`ic_launcher_foreground` 와 적응형 배경(`#0E5A41 → #04231A`)을 생성. Pillow 가 없으면 순수 Python PNG 경로로 폴백.
 
@@ -131,6 +133,7 @@ python3 scripts/verify-package.py
 | `@capacitor/local-notifications` | `^6.1.3` | 매일 정해진 시간 알림(최대 3개) · 알림 탭 시 잠금 화면 열기 |
 | `@capacitor/filesystem` | `^6.0.4` | 학습 기록 JSON 을 CACHE 에 저장 |
 | `@capacitor/share` | `^6.0.4` | 저장한 JSON 파일을 공유 시트로 내보내기 |
+| `@capacitor-community/text-to-speech` | `^5.1.0` | 실기기 안드로이드 네이티브 한국어 읽어주기(ko-KR · rate 0.95 · pitch 1.0 · category ambient · `stop()`). ※ 6.x/5.1.0 확인 결과 Capacitor 6 호환은 5.1.0(peer `@capacitor/core ^6.0.0`) |
 | `@capacitor/assets` (dev) | `^4.0.0` | 스플래시·아이콘 보조 생성 |
 
 ### 알림 동작
@@ -142,7 +145,7 @@ python3 scripts/verify-package.py
 
 ## 5. Play Store 등록 메모
 
-- **앱 이름**: 파크골프 자격증 잠금퀴즈 / **패키지**: `com.khslab.parkgolflockquiz` / **버전**: `1.0.0`
+- **앱 이름(런처)**: `파크퀴즈` · 스토어 제목 `파크골프 자격증 잠금퀴즈` / **패키지**: `com.khslab.parkgolflockquiz` / **버전**: `1.0.0`
 - **권한**: 알림(`POST_NOTIFICATIONS`)만 요청. 위치·카메라·연락처·오버레이 없음. → Play Console "앱 액세스/권한" 질문에서 오버레이·포그라운드 서비스 없음으로 답변.
 - **데이터 안전성**: 수집·공유하는 개인정보 없음. 모든 학습 기록은 기기 `localStorage` 에만 저장. (앱 내 백업 파일은 사용자가 직접 내보내는 것)
 - **광고**: 없음(현재). 추후애드몹을 넣는다면 별도 고지 필요.
@@ -161,8 +164,8 @@ work/parkgolf-lockquiz/
 │  ├─ style.css           KHS_LAB 에메랄드·골드·크림 + 야간 다크/글자 3단계 CSS
 │  └─ app.js              앱 로직(IIFE) — 잠금 큐·카드 컴포넌트·복습/타임어택·알림·백업
 ├─ data/
-│  ├─ cert_bank_900.json  기존 900문항 원본
-│  ├─ national_tracks.json 국가자격 연습 45문항
+│  ├─ cert_bank_900.json  파크골프 문제은행 822문항 (출처 정리 후)
+│  ├─ national_tracks.json 국가자격 연습 43문항
 │  └─ bank_stats.json     문항 분포 통계(빌드 시 생성)
 ├─ www/                   Capacitor webDir (빌드 산출물 + manifest.json + sw.js + 아이콘)
 │  └─ index.html          build.py 가 src 를 인라인해 생성
@@ -171,12 +174,12 @@ work/parkgolf-lockquiz/
 │  ├─ build.py            단일 HTML 빌드(www + downloads)
 │  ├─ make-icons.py       아이콘 생성
 │  ├─ make_national_tracks.py  국가자격 연습 문항 생성
-│  ├─ patch-android-manifest.py  권한·금지권한 검사·아이콘 교체 (CI 7단계)
-│  └─ verify-package.py   패키지 무결성 점검 (121건)
-├─ tests/test_lockquiz.js jsdom 자동 기능 테스트 (269건)
+│  ├─ patch-android-manifest.py  권한·금지권한 검사·런처 이름(파크퀴즈)·아이콘 교체 (CI 7단계)
+│  └─ verify-package.py   패키지 무결성 점검 (139건)
+├─ tests/test_lockquiz.js jsdom 자동 기능 테스트 (319건)
 ├─ screenshots/           headless Chrome 390×844 스크린샷
 ├─ .github/workflows/android-build.yml
-├─ capacitor.config.json  appId com.khslab.parkgolflockquiz · appName 파크골프 자격증 잠금퀴즈
+├─ capacitor.config.json  appId com.khslab.parkgolflockquiz · appName 파크퀴즈
 ├─ package.json · package-lock.json
 ├─ README-KO.md · PRIVACY-POLICY-TEMPLATE.md · .gitignore
 ```
@@ -215,5 +218,5 @@ work/parkgolf-lockquiz/
 
 - `npm install` 시 `@capacitor/assets@4.x` 가 Node ≥20.9 를 요구해 Node 18 환경에서 `EBADENGINE` 경고가 납니다. GitHub Actions 는 Node 20 을 쓰므로 문제없고, 이 프로젝트는 `@capacitor/assets` 없이도 아이콘·빌드가 모두 동작합니다(`scripts/make-icons.py`·`patch-android-manifest.py` 사용).
 - 디버그 APK 는 빌드마다 임시 디버그 키로 서명되어 이전 설치본 위에 덮어쓰기되지 않을 수 있습니다.
-- 웹 스피치(`🔊 읽어주기`)는 기기의 한국어 TTS 음성에 따라 품질이 달라집니다. 미지원 기기에서는 안내 토스트가 뜹니다.
+- 읽어주기(`🔊 읽어주기`)는 ① Capacitor `TextToSpeech` 네이티브 플러그인(실기기, `ko-KR`·`rate 0.95`·`pitch 1.0`·`category ambient`) → ② 브라우저 `speechSynthesis` 폴백 → ③ 둘 다 없을 때만 안내 토스트 순서입니다. 버튼을 다시 누르면 `stop()`으로 정지합니다. 기기에 한국어 음성 데이터가 없으면 설치 안내 토스트가 뜹니다. 피드백의 `🔊 해설 듣기`·`🔊 모범 답안 듣기`와 문제은행의 `🔊 읽기`·`🔊 문제·해설 듣기`에서도 같은 TTS로 읽습니다(HTML·이모지 제거, OX→오 엑스 정제).
 - `www/index.html` 은 `scripts/build.py` 산출물입니다. 직접 고치지 말고 `src/` 를 고친 뒤 다시 빌드하세요.

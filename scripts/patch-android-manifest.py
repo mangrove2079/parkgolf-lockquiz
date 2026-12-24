@@ -7,7 +7,9 @@
    * SYSTEM_ALERT_WINDOW(다른 앱 위에 표시) · USE_FULL_SCREEN_INTENT · DISABLE_KEYGUARD ·
      WRITE_SETTINGS · SCHEDULE_EXACT_ALARM 같은 강제 잠금화면/과도한 권한은 절대 넣지 않으며,
      발견되면 즉시 실패한다 (Play Store 심사 안전 — 워드빗식 풀스크린 UX + 로컬 알림만 사용).
-2) 런처 아이콘 교체 —
+2) 런처 이름 — android/app/src/main/res/values/strings.xml 의 app_name · title_activity_main 을
+   "파크퀴즈" (4자)로 맞춘다. 홈 화면 아이콘 밑 이름이 잘리지 않고 정확히 4자로 나오게 한다.
+3) 런처 아이콘 교체 —
    resources/icon.png (1024x1024 3D 에메랄드·골드 자물쇠+골프공) · resources/icon-foreground.png ·
    resources/icon-background.png 를 읽어 Capacitor 기본 아이콘을 실제 앱 아이콘으로 덮어쓴다.
      - mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png        (48, 72, 96, 144, 192 — 둥근 사각 마스크)
@@ -51,6 +53,33 @@ FORBIDDEN_PERMISSIONS = [
 
 
 DEFAULT_PATH = "android/app/src/main/AndroidManifest.xml"
+LAUNCHER_APP_NAME = "파크퀴즈"
+
+
+def patch_app_name(res_dir: Path, app_name: str = LAUNCHER_APP_NAME) -> None:
+    """strings.xml 의 app_name(런처 표시 이름)·title_activity_main 을 '파크퀴즈'로 맞춘다."""
+    strings = res_dir / "values" / "strings.xml"
+    if not strings.is_file():
+        raise SystemExit(f"[app_name] strings.xml 을 찾을 수 없습니다: {strings}")
+    text = strings.read_text(encoding="utf-8")
+    pat = r'(<string\s+name="app_name"[^>]*>)(.*?)(</string>)'
+    if re.search(pat, text, re.S):
+        text = re.sub(pat, lambda m: m.group(1) + app_name + m.group(3), text, count=1, flags=re.S)
+    else:
+        m = re.search(r'(<resources[^>]*>)', text)
+        if not m:
+            raise SystemExit("[app_name] strings.xml 에 <resources> 태그가 없습니다.")
+        text = re.sub(r'(<resources[^>]*>)', lambda mm: mm.group(1) + f'\n    <string name="app_name">{app_name}</string>', text, count=1)
+    # 최근 앱 목록 등에 쓰는 액티비티 제목도 같은 이름으로
+    text = re.sub(r'(<string\s+name="title_activity_main"[^>]*>)(.*?)(</string>)',
+                  lambda m: m.group(1) + app_name + m.group(3), text, flags=re.S)
+    strings.write_text(text, encoding="utf-8")
+    check = strings.read_text(encoding="utf-8")
+    m = re.search(r'<string\s+name="app_name"[^>]*>(.*?)</string>', check, re.S)
+    got = (m.group(1).strip() if m else "")
+    if got != app_name:
+        raise SystemExit(f"[app_name] app_name 치환 실패: {got!r} != {app_name!r}")
+    print(f"[app_name] strings.xml app_name = {got}")
 
 # ---------------------------------------------------------------------------
 # 런처 아이콘 설정
@@ -446,6 +475,7 @@ def main() -> None:
     plugin_manifests = []
     for nm in ("local-notifications", "filesystem", "share"):
         plugin_manifests.append(root / "node_modules" / "@capacitor" / nm / "android" / "src" / "main" / "AndroidManifest.xml")
+    plugin_manifests.append(root / "node_modules" / "@capacitor-community" / "text-to-speech" / "android" / "src" / "main" / "AndroidManifest.xml")
     assert_forbidden_absent([manifest_path] + plugin_manifests)
 
     patch(manifest_path)
@@ -462,8 +492,9 @@ def main() -> None:
         if token in text:
             raise SystemExit(f"[forbidden] 금지 권한 발견: {token}")
 
-    # 런처 아이콘 교체 (android/app/src/main/res)
+    # 런처 이름 · 런처 아이콘 교체 (android/app/src/main/res)
     res_dir = manifest_path.resolve().parent / "res"
+    patch_app_name(res_dir)
     patch_launcher_icons(res_dir, root)
 
 

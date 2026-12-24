@@ -10,7 +10,7 @@
   var OFFICIAL_URL = 'https://sqms.kspo.or.kr/main/main.kspo';
   var TYPE_LABEL = { ox: 'OX', short: '단답', oral: '구술 · 면접' };
   var TRACKS = [
-    { id: 'all', name: '전체 분야', short: '전체', sub: '파크골프 900 + 국가자격 연습 45' },
+    { id: 'all', name: '전체 분야', short: '전체', sub: '파크골프 822 + 국가자격 연습 43' },
     { id: 'p2', name: '파크골프 지도사 2급', short: '지도사 2급', sub: '파크골프 지도자 · 기초 경기규칙' },
     { id: 'p1', name: '파크골프 지도사 1급', short: '지도사 1급', sub: '심화 경기규칙 · 운영/판정' },
     { id: 'judge', name: '파크골프 심판', short: '심판', sub: '심판 규정 · 자격검정' },
@@ -322,7 +322,7 @@
       oxArea: q('.js-ox-area'), oxO: q('.js-ox-o'), oxX: q('.js-ox-x'),
       shortArea: q('.js-short-area'), shortInput: q('.js-short-input'), shortCheck: q('.js-short-check'), shortHint: q('.js-short-hint'),
       oralArea: q('.js-oral-area'), oralTimer: q('.js-oral-timer'), oralTimerTxt: q('.js-oral-timer-txt'), showOral: q('.js-show-oral'), oralStep: q('.js-oral-step'),
-      feedback: q('.js-feedback'), fbHead: q('.js-fb-head'), fbAnswer: q('.js-fb-answer'), fbExp: q('.js-fb-exp'), fbPoint: q('.js-fb-point'), fbRef: q('.js-fb-ref'), fbOfficial: q('.js-fb-official'),
+      feedback: q('.js-feedback'), fbHead: q('.js-fb-head'), fbAnswer: q('.js-fb-answer'), fbExp: q('.js-fb-exp'), fbPoint: q('.js-fb-point'), fbRef: q('.js-fb-ref'), fbOfficial: q('.js-fb-official'), fbSpeak: q('.js-fb-speak'),
       selfGrade: q('.js-self-grade'), gradeGood: q('.js-grade-good'), gradeAgain: q('.js-grade-again')
     };
     var card = {
@@ -331,6 +331,12 @@
     };
 
     card.stopTimer = function () { if (card.timerId) { clearInterval(card.timerId); card.timerId = 0; } };
+
+    if (els.fbSpeak) {
+      els.fbSpeak.addEventListener('click', function () {
+        if (card.item) toggleSpeak(feedbackSpeechText(card.item), els.fbSpeak);
+      });
+    }
 
     card.showFeedback = function (kind, head, opts) {
       var e = els, it = card.item;
@@ -355,12 +361,27 @@
         e.fbOfficial.innerHTML = '자체 핵심 연습 · 저작권 준수 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer">공식 기출 확인 (sqms.kspo.or.kr)</a>';
         e.fbOfficial.classList.remove('hidden');
       }
+      if (e.fbSpeak) {
+        e.fbSpeak.classList.toggle('hidden', !it);
+        if (it) {
+          var idle = it.type === 'oral' ? '🔊 모범 답안 듣기' : '🔊 해설 듣기';
+          e.fbSpeak.setAttribute('data-idle', idle);
+          if (!(SPEAKING && SPEAK_OWNER === e.fbSpeak)) { e.fbSpeak.classList.remove('speaking'); e.fbSpeak.textContent = idle; }
+        }
+      }
       // 해설이 화면 아래에 가려지지 않게 부드럽게 올려 보여 줌
       try { if (typeof e.feedback.scrollIntoView === 'function') e.feedback.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (err) {}
     };
 
     card.load = function (item, opts) {
       card.stopTimer();
+      stopSpeak();
+      if (els.fbSpeak) {
+        els.fbSpeak.classList.add('hidden');
+        els.fbSpeak.classList.remove('speaking');
+        els.fbSpeak.setAttribute('data-idle', '🔊 해설 듣기');
+        els.fbSpeak.textContent = '🔊 해설 듣기';
+      }
       card.item = item;
       card.opts = opts || {};
       card.answered = false;
@@ -666,39 +687,182 @@
     }, 150);
   }
 
+  /* ------------------------------------------------------------ 읽어주기 (네이티브 Android TTS → Web Speech 폴백) */
+  var SPEAKING = false;      // 지금 읽는 중인지 (버튼 상태)
+  var SPEAK_OWNER = null;    // 읽기를 시작한 버튼
+  var SPEAK_MODE = '';       // 'native' | 'web'
+  var SPEAK_TOKEN = 0;       // 늦게 끝나는 이전 요청 무시용
+
+  // 읽어주기용 텍스트 정리: HTML 제거 · 기호를 말로 · 이모지 제거
+  function cleanTtsText(raw) {
+    var s = String(raw == null ? '' : raw);
+    s = s.replace(/<br\s*\/?>/gi, ' ');
+    s = s.replace(/<\/(p|div|li|h[1-6])>/gi, ' ');
+    s = s.replace(/<[^>]*>/g, '');
+    s = s.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'");
+    s = s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{20E3}\u{2B00}-\u{2BFF}]/gu, ' ');
+    s = s.replace(/(^|[^A-Za-z])(?:O|○)\s*\/\s*X(?=[^A-Za-z]|$)/g, '$1오 엑스 ');
+    s = s.replace(/(^|[^A-Za-z])OX(?=[^A-Za-z]|$)/g, '$1오 엑스 ');
+    s = s.replace(/○/g, '오');
+    s = s.replace(/(^|[^A-Za-z])O(?=[^A-Za-z]|$)/g, '$1오');
+    s = s.replace(/(^|[^A-Za-z])X(?=[^A-Za-z]|$)/g, '$1엑스');
+    s = s.replace(/[①②③④⑤⑥⑦⑧⑨⑩]/g, function (c) { return ' ' + ('①②③④⑤⑥⑦⑧⑨⑩'.indexOf(c) + 1) + '번 '; });
+    s = s.replace(/→/g, ', ');
+    s = s.replace(/·/g, ', ');
+    s = s.replace(/×/g, ' 곱하기 ');
+    s = s.replace(/±/g, ' 플러스마이너스 ');
+    s = s.replace(/㎡/g, ' 제곱미터 ');
+    s = s.replace(/°\s*C/g, ' 도씨 ');
+    s = s.replace(/℃/g, ' 도씨 ');
+    s = s.replace(/°/g, '도');
+    s = s.replace(/∅/g, ' 지름 ');
+    s = s.replace(/~/g, '에서 ');
+    s = s.replace(/_{2,}/g, ' 빈칸 ');
+    s = s.replace(/_/g, ' ');
+    s = s.replace(/\s*,\s*(?=,)/g, '');
+    s = s.replace(/\s+/g, ' ');
+    s = s.replace(/\(\s+/g, '(');
+    s = s.replace(/\s+([,.!?)\]])/g, '$1');
+    s = s.replace(/^[, .\s]+/, '');
+    return s.trim();
+  }
+
+  function speakBtnIdleLabel(btn) {
+    if (btn === $('btnSpeak')) return '🔊 읽어주기';
+    return btn.getAttribute('data-idle') || '🔊 읽기';
+  }
+  function paintSpeakBtn(btn, on) {
+    if (!btn) return;
+    btn.classList.toggle('speaking', !!on);
+    if (btn === $('btnSpeak')) {
+      btn.textContent = on ? '⏹ 읽기 멈춤' : '🔊 읽어주기';
+    } else {
+      btn.textContent = on ? '⏹ 멈춤' : speakBtnIdleLabel(btn);
+    }
+  }
   function updateSpeakBtn() {
     var b = $('btnSpeak');
     if (!b) return;
-    b.classList.toggle('speaking', SPEAKING);
-    b.textContent = SPEAKING ? '⏹ 읽기 멈춤' : '🔊 읽어주기';
+    var on = SPEAKING && SPEAK_OWNER === b;
+    b.classList.toggle('speaking', on);
+    b.textContent = on ? '⏹ 읽기 멈춤' : '🔊 읽어주기';
   }
-  var SPEAKING = false;
-  function speakItem(it) {
-    if (!it) return;
-    if (typeof window.speechSynthesis === 'undefined' || typeof window.SpeechSynthesisUtterance === 'undefined') {
-      toast('이 기기에서는 읽어주기를 지원하지 않아요.');
-      return;
-    }
-    try { window.speechSynthesis.cancel(); } catch (e) {}
-    try {
-      var u = new window.SpeechSynthesisUtterance(it.q);
-      u.lang = 'ko-KR'; u.rate = 0.95; u.pitch = 1.05;
-      var voices = (window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || [];
-      for (var i = 0; i < voices.length; i++) { if (/^ko/i.test(voices[i].lang || '')) { u.voice = voices[i]; break; } }
-      u.onend = function () { SPEAKING = false; updateSpeakBtn(); };
-      u.onerror = function () { SPEAKING = false; updateSpeakBtn(); };
-      SPEAKING = true;
-      updateSpeakBtn();
-      window.speechSynthesis.speak(u);
-    } catch (e) {
-      SPEAKING = false; updateSpeakBtn();
-      toast('읽어주기를 시작하지 못했어요.');
-    }
+  function finishSpeak(token) {
+    if (token !== SPEAK_TOKEN) return;
+    var owner = SPEAK_OWNER;
+    SPEAKING = false; SPEAK_MODE = ''; SPEAK_OWNER = null;
+    paintSpeakBtn(owner, false);
+    updateSpeakBtn();
   }
   function stopSpeak() {
-    try { if (window.speechSynthesis && window.speechSynthesis.cancel) window.speechSynthesis.cancel(); } catch (e) {}
-    SPEAKING = false;
+    SPEAK_TOKEN += 1;
+    var owner = SPEAK_OWNER, mode = SPEAK_MODE;
+    SPEAKING = false; SPEAK_MODE = ''; SPEAK_OWNER = null;
+    paintSpeakBtn(owner, false);
     updateSpeakBtn();
+    if (mode === 'native') {
+      var T = capPlugin('TextToSpeech');
+      if (T && typeof T.stop === 'function') {
+        try { var p = T.stop(); if (p && typeof p.catch === 'function') p.catch(function () {}); } catch (e) {}
+      }
+    } else if (mode === 'web') {
+      try { if (window.speechSynthesis && window.speechSynthesis.cancel) window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
+  function markSpeaking(btn, mode) {
+    SPEAK_MODE = mode; SPEAK_OWNER = btn; SPEAKING = true;
+    paintSpeakBtn(btn, true); updateSpeakBtn();
+  }
+  function speakText(raw, btn) {
+    var text = cleanTtsText(raw);
+    if (!text) { toast('읽어줄 내용이 없어요.'); return false; }
+    stopSpeak();
+    // ① Capacitor 안드로이드 네이티브 TTS (실기기)
+    var T = capPlugin('TextToSpeech');
+    if (T && typeof T.speak === 'function') return startNativeSpeak(T, text, btn);
+    // ② 브라우저 Web Speech 폴백
+    if (typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined') return startWebSpeak(text, btn);
+    // ③ 둘 다 없을 때만 안내
+    toast('이 기기에서는 읽어주기를 지원하지 않아요.');
+    return false;
+  }
+  function toggleSpeak(raw, btn) {
+    if (SPEAKING && SPEAK_OWNER === btn) { stopSpeak(); return; }
+    speakText(raw, btn);
+  }
+  function startNativeSpeak(T, text, btn) {
+    var token = ++SPEAK_TOKEN;
+    markSpeaking(btn, 'native');
+    var opts = { text: text, lang: 'ko-KR', rate: 0.95, pitch: 1.0, volume: 1.0, category: 'ambient' };
+    var ret;
+    try { ret = T.speak(opts); }
+    catch (e) { nativeSpeakFailed(token, e, text, btn); return false; }
+    if (ret && typeof ret.then === 'function') {
+      ret.then(function () { finishSpeak(token); }, function (err) { nativeSpeakFailed(token, err, text, btn); });
+    }
+    return true;
+  }
+  var TTS_RETRIED = false;
+  function nativeSpeakFailed(token, err, text, btn) {
+    if (token !== SPEAK_TOKEN) return;
+    SPEAKING = false; SPEAK_MODE = ''; SPEAK_OWNER = null;
+    paintSpeakBtn(btn, false); updateSpeakBtn();
+    var msg = String((err && (err.message || err)) || '');
+    // 엔진 초기화 전(앱 실행 직후)이면 잠깐 뒤 한 번만 자동 재시도
+    if (!TTS_RETRIED && /not yet initialized|not available/i.test(msg)) {
+      TTS_RETRIED = true;
+      setTimeout(function () {
+        TTS_RETRIED = false;
+        var T = capPlugin('TextToSpeech');
+        if (T && typeof T.speak === 'function' && !SPEAKING) startNativeSpeak(T, text, btn);
+      }, 600);
+      return;
+    }
+    TTS_RETRIED = false;
+    // 웹 브라우저라면 Web Speech로 한 번 더 시도
+    if (typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined') {
+      startWebSpeak(text, btn);
+      return;
+    }
+    if (/language|not supported/i.test(msg)) toast('기기의 한국어 읽어주기 음성이 준비되지 않았어요. 설정 > 텍스트 음성 변환에서 한국어를 설치해 주세요.');
+    else if (/not yet initialized|not available/i.test(msg)) toast('기기의 읽어주기 엔진을 준비하고 있어요. 잠시 후 다시 눌러 주세요.');
+    else toast('읽어주기를 시작하지 못했어요.');
+  }
+  function startWebSpeak(text, btn) {
+    var token = ++SPEAK_TOKEN;
+    try {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      var u = new window.SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR'; u.rate = 0.95; u.pitch = 1.0;
+      var voices = (window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || [];
+      for (var i = 0; i < voices.length; i++) { if (/^ko/i.test(voices[i].lang || '')) { u.voice = voices[i]; break; } }
+      u.onend = function () { finishSpeak(token); };
+      u.onerror = function () { finishSpeak(token); };
+      markSpeaking(btn, 'web');
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch (e) {
+      finishSpeak(token);
+      toast('읽어주기를 시작하지 못했어요.');
+      return false;
+    }
+  }
+  function questionSpeechText(it) { return it ? cleanTtsText(it.q) : ''; }
+  function feedbackSpeechText(it) {
+    if (!it) return '';
+    var parts = [it.q];
+    if (it.type === 'ox') parts.push('정답은 ' + (it.a ? '오' : '엑스') + '예요.');
+    else if (it.type === 'short') parts.push('정답은 ' + (it.answer || '') + '예요.');
+    else parts.push('모범 답안.');
+    if (it.type === 'oral' && it.a) parts.push(it.a);
+    if (it.exp) parts.push(it.exp);
+    if (it.point) parts.push('출제 포인트. ' + it.point);
+    if (it.ref) parts.push('근거. ' + it.ref);
+    return cleanTtsText(parts.join(' '));
+  }
+  function speakItem(it) {
+    if (!it) return false;
+    return speakText(questionSpeechText(it), $('btnSpeak'));
   }
 
   function toggleFav(id) {
@@ -744,6 +908,7 @@
     }
     html += '<div class="bdRef">근거 · ' + esc(it.ref || '') + '</div>';
     if (it.isNat) html += '<div class="bdRef">자체 핵심 연습 · 저작권 준수 · <a href="' + OFFICIAL_URL + '" target="_blank" rel="noopener noreferrer" style="color:var(--gold)">공식 기출 확인 (sqms.kspo.or.kr)</a></div>';
+    html += '<div class="bdActions"><button class="miniBtn" type="button" data-act="speak-detail" data-id="' + it.id + '" data-idle="🔊 문제·해설 듣기">🔊 문제·해설 듣기</button></div>';
     return html;
   }
 
@@ -771,7 +936,7 @@
     $('btnStartWrongPractice').textContent = '▶ 오답 노트 다시 풀기 (' + wn + ')';
     $('btnStartFavPractice').textContent = '▶ 즐겨찾기 복습 (' + fn + ')';
     $('taBest').textContent = '최고 ' + (S.bestTA.score || 0) + '점';
-    $('bankCount').textContent = '총 ' + ITEM_COUNTS.total + '문항 · 파크골프 900 + 국가자격 연습 45';
+    $('bankCount').textContent = '총 ' + ITEM_COUNTS.total + '문항 · 파크골프 822 + 국가자격 연습 43';
   }
 
   function updateReviewStats() {
@@ -792,6 +957,7 @@
   }
 
   function renderBankList() {
+    if (SPEAKING && SPEAK_OWNER && $('bankList') && $('bankList').contains(SPEAK_OWNER)) stopSpeak();
     CURRENT_LIST = getFiltered();
     var list = CURRENT_LIST.slice(0, R.limit);
     var html = '';
@@ -809,6 +975,7 @@
       html += '<div class="bQ">' + esc(it.q) + '</div>';
       html += '<div class="bActions">';
       html += '<button class="miniBtn" type="button" data-act="expand" data-id="' + it.id + '">' + (open ? '해설 접기 ▴' : '정답 · 해설 보기 ▾') + '</button>';
+      html += '<button class="miniBtn" type="button" data-act="speak" data-id="' + it.id + '" data-idle="🔊 읽기">🔊 읽기</button>';
       html += '<button class="miniBtn gold" type="button" data-act="solve" data-id="' + it.id + '">▶ 풀기</button>';
       html += '<button class="miniBtn' + (fav ? ' gold' : '') + '" type="button" data-act="fav" data-id="' + it.id + '">' + (fav ? '★ 복습함' : '☆ 복습함') + '</button>';
       html += '</div>';
@@ -1244,6 +1411,7 @@
   function switchTab(name) {
     var ids = { lock: 'scrLock', review: 'scrReview', settings: 'scrSettings' };
     if (!ids[name]) return;
+    stopSpeak();
     Array.prototype.forEach.call(document.querySelectorAll('.screen'), function (s) { s.classList.remove('active'); });
     $(ids[name]).classList.add('active');
     Array.prototype.forEach.call(document.querySelectorAll('.tabBtn'), function (b) { b.classList.toggle('active', b.dataset.tab === name); });
@@ -1253,7 +1421,7 @@
     if (name === 'settings') renderSettings();
   }
   function openOverlay(id) { var el = $(id); if (el) el.classList.remove('hidden'); }
-  function closeOverlay(id) { var el = $(id); if (el) el.classList.add('hidden'); }
+  function closeOverlay(id) { stopSpeak(); var el = $(id); if (el) el.classList.add('hidden'); }
 
   function renderTrackSheet() {
     var html = '';
@@ -1302,8 +1470,8 @@
 
     $('btnFav').addEventListener('click', function () { if (LOCK.item) toggleFav(LOCK.item.id); });
     $('btnSpeak').addEventListener('click', function () {
-      if (SPEAKING) { stopSpeak(); return; }
-      speakItem(LOCK.item);
+      if (SPEAKING && SPEAK_OWNER === $('btnSpeak')) { stopSpeak(); return; }
+      if (LOCK.item) speakText(questionSpeechText(LOCK.item), $('btnSpeak'));
     });
     $('btnGoWrong').addEventListener('click', function () {
       R.mode = 'wrong'; R.type = 'all'; R.track = 'all'; R.kw = ''; R.limit = 20;
@@ -1416,6 +1584,10 @@
       if (act === 'expand') {
         if (R.expanded[id]) delete R.expanded[id]; else R.expanded[id] = true;
         renderBankList();
+      } else if (act === 'speak') {
+        toggleSpeak(questionSpeechText(it), b);
+      } else if (act === 'speak-detail') {
+        toggleSpeak(feedbackSpeechText(it), b);
       } else if (act === 'fav') {
         toggleFav(id);
       } else if (act === 'solve') {
@@ -1566,7 +1738,7 @@
       buildBackup: buildBackup,
       openPractice: openPractice,
       nextLock: nextLock,
-      _internals: { ITEMS: ITEMS, BY_ID: BY_ID, ITEM_COUNTS: ITEM_COUNTS, normalizeImported: normalizeImported }
+      _internals: { ITEMS: ITEMS, BY_ID: BY_ID, ITEM_COUNTS: ITEM_COUNTS, normalizeImported: normalizeImported, cleanTtsText: cleanTtsText, feedbackSpeechText: feedbackSpeechText }
     };
     document.documentElement.setAttribute('data-app-ready', '1');
   }

@@ -1,22 +1,22 @@
 {
-  "total": 945,
+  "total": 865,
   "by_type": {
-    "ox": 318,
-    "short": 315,
-    "oral": 312
+    "ox": 315,
+    "short": 303,
+    "oral": 247
   },
   "by_track": {
     "p1": 150,
-    "p2": 450,
-    "judge": 300,
-    "life": 15,
+    "p2": 375,
+    "judge": 297,
+    "life": 14,
     "senior": 15,
-    "youth": 15
+    "youth": 14
   },
   "type_by_track": {
     "ox": {
       "p1": 50,
-      "p2": 150,
+      "p2": 147,
       "judge": 100,
       "life": 6,
       "senior": 6,
@@ -24,19 +24,19 @@
     },
     "short": {
       "p1": 50,
-      "p2": 150,
+      "p2": 138,
       "judge": 100,
       "life": 5,
       "senior": 5,
       "youth": 5
     },
     "oral": {
-      "p2": 150,
-      "judge": 100,
+      "p2": 90,
+      "judge": 97,
       "p1": 50,
-      "life": 4,
+      "life": 3,
       "senior": 4,
-      "youth": 4
+      "youth": 3
     }
   },
   "basic_split": {
@@ -50,14 +50,17 @@
     },
     "oral": {
       "p1": 50,
-      "p2_basic": 50
+      "p2_basic": 49
     }
   },
   "national": {
-    "life": 15,
+    "life": 14,
     "senior": 15,
-    "youth": 15
+    "youth": 14
   },
+  "cert_bank_items": 822,
+  "national_items": 43,
   "ids_unique": true,
-  "original_900_preserved": true
+  "source_cert_preserved": true,
+  "banned_source_hits": 0
 }

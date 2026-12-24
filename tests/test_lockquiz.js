@@ -83,16 +83,16 @@ function answerLockWrong(p) {
   eq(D.documentElement.getAttribute('data-app-ready'), '1', '앱 초기화 완료');
   eq(p.errors.length, 0, '초기 로드 JS 오류 0건 ' + JSON.stringify(p.errors));
 
-  /* ---------- 1. 900문항 전수 무결성 ---------- */
+  /* ---------- 1. 865문항 전수 무결성 + 출처 정리 ---------- */
   console.log('== 1. 문항 데이터 무결성 ==');
   const I = W.PGLQ._internals;
   const ITEMS = I.ITEMS, BY_ID = I.BY_ID, COUNTS = I.ITEM_COUNTS;
-  eq(ITEMS.length, 945, '전체 문항 945');
-  eq(COUNTS.ox, 318, 'OX 318 (300+18)');
-  eq(COUNTS.short, 315, '단답 315 (300+15)');
-  eq(COUNTS.oral, 312, '구술·면접 312 (300+12)');
-  eq(new Set(ITEMS.map(x => x.id)).size, 945, 'id 945개 고유');
-  let badField = 0, origMissing = 0, natBad = 0;
+  eq(ITEMS.length, 865, '전체 문항 865');
+  eq(COUNTS.ox, 315, 'OX 315 (297+18)');
+  eq(COUNTS.short, 303, '단답 303 (288+15)');
+  eq(COUNTS.oral, 247, '구술·면접 247 (237+10)');
+  eq(new Set(ITEMS.map(x => x.id)).size, 865, 'id 865개 고유');
+  let badField = 0, natBad = 0;
   const trCount = {};
   ITEMS.forEach(it => {
     trCount[it.tr] = (trCount[it.tr] || 0) + 1;
@@ -102,22 +102,31 @@ function answerLockWrong(p) {
     if (it.type === 'oral' && (!it.a || !it.point)) badField++;
     if (it.isNat) { if (it.src !== '자체 핵심 연습 · 저작권 준수' || !/^https:\/\/sqms\.kspo\.or\.kr/.test(it.official || '')) natBad++; }
   });
-  for (let i = 1; i <= 300; i++) { if (!BY_ID['ox' + i] || !BY_ID['sh' + i] || !BY_ID['or' + i]) origMissing++; }
-  eq(origMissing, 0, '기존 900문항 ox1~300/sh1~300/or1~300 전부 보존');
-  eq(badField, 0, '945문항 필수 필드 누락 0');
+  eq(badField, 0, '865문항 필수 필드 누락 0');
   const natItems = ITEMS.filter(x => x.isNat);
-  eq(natItems.length, 45, '국가자격 자체 연습 45문항');
-  eq(natBad, 0, '국가자격 45문항 배지 + sqms.kspo.or.kr 공식 링크');
-  eq(['p2', 'p1', 'judge', 'life', 'senior', 'youth'].map(k => trCount[k]).join(','), '450,150,300,15,15,15', '트랙 분포 p2 450·p1 150·judge 300·life/senior/youth 15');
-  // 기존 900문항 원본 JSON과 100% 동일성 확인
-  const raw = JSON.parse(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'cert_bank_900.json'), 'utf8').length ? '"{}"' : '{}'));
+  eq(natItems.length, 43, '국가자격 자체 연습 43문항');
+  eq(natBad, 0, '국가자격 43문항 배지 + sqms.kspo.or.kr 공식 링크');
+  eq(['p2', 'p1', 'judge', 'life', 'senior', 'youth'].map(k => trCount[k]).join(','), '375,150,297,14,15,14', '트랙 분포 p2 375·p1 150·judge 297·life 14·senior 15·youth 14');
+  // 출처 정리: 금지 키워드(KHS_LAB·KHS·국민건강안전연구소·스포츠안전재단·안전교실·EP.) 잔존 0
+  const SOURCE_KEYS = ['q', 'a', 'exp', 'point', 'ref', 'src', 'source', 'basis'];
+  const BANNED_TERMS = ['khs_lab', 'khs', '국민건강안전연구소', '스포츠안전재단', '안전교실', 'ep.'];
+  const bannedHits = ITEMS.filter(it => SOURCE_KEYS.some(k => typeof it[k] === 'string' && BANNED_TERMS.some(w => it[k].toLowerCase().indexOf(w) >= 0)));
+  eq(bannedHits.length, 0, '금지 출처 키워드 잔존 문항 0건' + (bannedHits.length ? ' → ' + bannedHits.slice(0, 3).map(x => x.id).join(',') : ''));
+  ok(!BY_ID['nlife-or4'] && !BY_ID['nyouth-or4'], 'KHS_LAB 근거 2문항(nlife-or4·nyouth-or4) 삭제 확인');
+  ok(!BY_ID['ox85'] && !BY_ID['sh273'] && !BY_ID['or230'], '출처 정리로 삭제된 기존 문항(ox85·sh273·or230 등) 미포함');
+  // 원본 JSON과 100% 동일성 확인 (cert_bank_900.json 822 + national_tracks.json 43)
   const cert = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'cert_bank_900.json'), 'utf8'));
-  let same = 0, total = 0;
+  const nat = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'national_tracks.json'), 'utf8'));
+  eq(['ox', 'short', 'oral'].reduce((n, tp) => n + cert[tp].length, 0), 822, 'cert_bank_900.json 822문항 (출처 정리 후)');
+  eq(['life', 'senior', 'youth'].reduce((n, tr) => n + nat[tr].length, 0), 43, 'national_tracks.json 43문항');
+  let certMissing = 0, same = 0, total = 0;
   ['ox', 'short', 'oral'].forEach(tp => cert[tp].forEach(x => {
     total++; const a = BY_ID[x.id];
-    if (a && a.q === x.q && a.cat === x.cat && a.ref === x.ref && (tp === 'ox' ? a.a === x.a && a.exp === x.exp : tp === 'short' ? a.answer === x.answer && JSON.stringify(a.accept) === JSON.stringify(x.accept) : a.a === x.a && a.point === x.point)) same++;
+    if (!a) { certMissing++; return; }
+    if (a.q === x.q && a.cat === x.cat && a.ref === x.ref && (tp === 'ox' ? a.a === x.a && a.exp === x.exp : tp === 'short' ? a.answer === x.answer && JSON.stringify(a.accept) === JSON.stringify(x.accept) : a.a === x.a && a.point === x.point)) same++;
   }));
-  eq(same, total, '기존 900문항 내용 100% 동일 (질문·정답·해설·포인트)');
+  eq(certMissing, 0, 'cert_bank 822문항 전부 앱에 반영');
+  eq(same, total, 'cert_bank 822문항 내용 100% 동일 (질문·정답·해설·포인트)');
 
   /* ---------- 2. 잠금 화면 초기 상태 ---------- */
   console.log('== 2. 잠금 화면 초기 상태 ==');
@@ -233,16 +242,73 @@ function answerLockWrong(p) {
   click(p, '#btnSpeak');
   ok(spoken && spoken.text === curItem.q, '읽어주기 → 현재 문제 질문을 ko-KR로 읽기');
   eq(spoken.lang, 'ko-KR', '읽어주기 언어 ko-KR');
+  eq(spoken.rate, 0.95, 'Web Speech rate 0.95');
   includes(txt(p, '#btnSpeak'), '읽기 멈춤', '읽는 중 버튼 상태');
   click(p, '#btnSpeak');
+  includes(txt(p, '#btnSpeak'), '읽어주기', '다시 누르면 정지 후 버튼 원복');
+
+  // 네이티브 Android TTS(@capacitor-community/text-to-speech) 스텁 — 우선순위 ①
+  const ttsCalls = []; let ttsStopCalls = 0; let ttsResolve = null;
+  W.Capacitor = { Plugins: { TextToSpeech: {
+    speak(opts) { ttsCalls.push(opts); return new Promise(function (res) { ttsResolve = res; }); },
+    stop() { ttsStopCalls += 1; return Promise.resolve(); }
+  } } };
+  let webSpeakCount = 0;
+  W.speechSynthesis.speak = function (u) { webSpeakCount += 1; spoken = u; };
+  click(p, '#btnSpeak');
+  eq(ttsCalls.length, 1, '네이티브 TTS speak 호출 1회 (Web Speech보다 우선)');
+  eq(webSpeakCount, 0, '네이티브 TTS가 있으면 Web Speech는 호출하지 않음');
+  const tts1 = ttsCalls[0] || {};
+  eq(tts1.text, curItem.q, '네이티브 TTS 텍스트 = 현재 문제 질문');
+  eq(tts1.lang, 'ko-KR', '네이티브 TTS lang ko-KR');
+  eq(tts1.rate, 0.95, '네이티브 TTS rate 0.95');
+  eq(tts1.pitch, 1.0, '네이티브 TTS pitch 1.0');
+  eq(tts1.category, 'ambient', '네이티브 TTS category ambient');
+  includes(txt(p, '#btnSpeak'), '읽기 멈춤', '네이티브 TTS 읽는 중 버튼 상태');
+  click(p, '#btnSpeak');
+  eq(ttsStopCalls, 1, '읽기 버튼 다시 누르면 TextToSpeech.stop() 호출');
+  includes(txt(p, '#btnSpeak'), '읽어주기', '네이티브 TTS 정지 후 버튼 원복');
+  // 완료(resolve) 시 버튼 상태 원복
+  click(p, '#btnSpeak');
+  eq(ttsCalls.length, 2, '다시 읽기 → speak 호출 2회');
+  ttsResolve(); await sleep(10);
+  includes(txt(p, '#btnSpeak'), '읽어주기', '네이티브 TTS 완료 후 버튼 원복');
+  // 정지한 뒤 늦게 끝나는 이전 요청은 무시
+  click(p, '#btnSpeak');
+  const staleResolve = ttsResolve;
+  click(p, '#btnSpeak');
+  eq(ttsStopCalls, 2, '두 번째 정지 → stop() 누적 2회');
+  staleResolve(); await sleep(10);
+  includes(txt(p, '#btnSpeak'), '읽어주기', '정지 후 늦은 완료 콜백이 상태를 바꾸지 않음');
+  // 네이티브 거절(언어 미지원) → Web Speech 폴백
+  W.Capacitor.Plugins.TextToSpeech.speak = function () { return Promise.reject(new Error('This language is not supported.')); };
+  const prevSpoken = spoken; webSpeakCount = 0;
+  click(p, '#btnSpeak'); await sleep(10);
+  eq(webSpeakCount, 1, '네이티브 거절 → Web Speech 폴백 1회');
+  ok(spoken !== prevSpoken && spoken && spoken.text === curItem.q, '폴백도 현재 질문을 읽음');
+  includes(txt(p, '#btnSpeak'), '읽기 멈춤', '폴백 읽는 중 버튼 상태');
+  click(p, '#btnSpeak');
+  // 네이티브 거절 + Web Speech 없음 → 한국어 음성 설치 안내 토스트
+  const savedSynth = W.speechSynthesis, savedUtter = W.SpeechSynthesisUtterance;
+  delete W.speechSynthesis; delete W.SpeechSynthesisUtterance;
+  click(p, '#btnSpeak'); await sleep(10);
+  includes(txt(p, '#toast'), '한국어 읽어주기 음성', '네이티브 거절 + Web Speech 없음 → 안내 토스트');
+  W.speechSynthesis = savedSynth; W.SpeechSynthesisUtterance = savedUtter;
+  delete W.Capacitor;
+  // 읽어주기 텍스트 정제: OX→오 엑스 · ○/X · HTML/이모지 제거
+  eq(I.cleanTtsText('OX 퀴즈'), '오 엑스 퀴즈', 'cleanTtsText OX → 오 엑스');
+  eq(I.cleanTtsText('정오형(○/X)은 몇 문항인가?'), '정오형(오 엑스)은 몇 문항인가?', 'cleanTtsText ○/X → 오 엑스');
+  eq(I.cleanTtsText('🎯 <b>출제</b> 포인트<br>① 첫째'), '출제 포인트 1번 첫째', 'cleanTtsText HTML·이모지·원문자 정리');
+  eq(I.cleanTtsText('경기자 판단 → 동반자 확인'), '경기자 판단, 동반자 확인', 'cleanTtsText 화살표 → 쉼표');
 
   /* ---------- 7. 복습·문제은행: 필터·검색·통계·오답노트·즐겨찾기 ---------- */
   console.log('== 7. 복습 · 문제은행 ==');
   click(p, '.tabBtn[data-tab="review"]');
   eq(q(p, '#scrReview').classList.contains('active'), true, '복습 탭 전환');
-  eq(txt(p, '#cntOx'), '318', '유형 칩 OX 318');
-  eq(txt(p, '#cntShort'), '315', '유형 칩 단답 315');
-  eq(txt(p, '#cntOral'), '312', '유형 칩 구술·면접 312');
+  includes(txt(p, '#bankCount'), '총 865문항 · 파크골프 822 + 국가자격 연습 43', '문제은행 총 865문항 표기');
+  eq(txt(p, '#cntOx'), '315', '유형 칩 OX 315');
+  eq(txt(p, '#cntShort'), '303', '유형 칩 단답 303');
+  eq(txt(p, '#cntOral'), '247', '유형 칩 구술·면접 247');
   includes(txt(p, '#typeChips'), '구술 · 면접', '유형 필터 라벨 "구술 · 면접"');
   eq(txt(p, '#cntWrong'), '2', '오답 노트 2건(OX 오답 + 구술 다시 연습)');
   eq(txt(p, '#cntFav'), '1', '즐겨찾기 1건');
@@ -257,32 +323,32 @@ function answerLockWrong(p) {
     ok(trackChips.some(c => c.textContent.trim() === name), '분야 필터 "' + name + '"');
   });
   click(p, '#trackChips [data-track="judge"]');
-  includes(txt(p, '#searchInfo'), '300문항', '심판 트랙 300문항');
+  includes(txt(p, '#searchInfo'), '297문항', '심판 트랙 297문항');
   includes(txt(p, '#searchInfo'), '파크골프 심판', '심판 트랙 라벨');
   click(p, '#trackChips [data-track="p1"]');
   includes(txt(p, '#searchInfo'), '150문항', '지도사 1급 트랙 150문항');
   click(p, '#trackChips [data-track="p2"]');
-  includes(txt(p, '#searchInfo'), '450문항', '지도사 2급 트랙 450문항');
+  includes(txt(p, '#searchInfo'), '375문항', '지도사 2급 트랙 375문항');
   click(p, '#trackChips [data-track="life"]');
-  includes(txt(p, '#searchInfo'), '15문항', '생활스포츠지도사 2급 트랙 15문항');
+  includes(txt(p, '#searchInfo'), '14문항', '생활스포츠지도사 2급 트랙 14문항');
   includes(txt(p, '#searchInfo'), '자체 연습', '국가자격 트랙 자체 연습 안내');
   includes(q(p, '#bankList').innerHTML, '자체 핵심 연습 · 저작권 준수', '목록 카드에 자체 연습 배지');
   click(p, '#typeChips [data-type="oral"]');
-  includes(txt(p, '#searchInfo'), '4문항', '생활 트랙 구술·면접 4문항');
-  eq(qa(p, '#bankList .bCard').length, 4, '생활 트랙 구술 카드 4개');
+  includes(txt(p, '#searchInfo'), '3문항', '생활 트랙 구술·면접 3문항');
+  eq(qa(p, '#bankList .bCard').length, 3, '생활 트랙 구술 카드 3개');
   click(p, '#trackChips [data-track="all"]');
   click(p, '#typeChips [data-type="oral"]');
-  includes(txt(p, '#searchInfo'), '312문항', '전체 구술·면접 312문항');
+  includes(txt(p, '#searchInfo'), '247문항', '전체 구술·면접 247문항');
   click(p, '#typeChips [data-type="all"]');
   // 검색
   q(p, '#searchInput').value = '벌타';
   q(p, '#searchInput').dispatchEvent(new W.Event('input', { bubbles: true }));
   await sleep(260);
   const searchCount = parseInt((txt(p, '#searchInfo').match(/검색 결과 (\d+)문항/) || [])[1], 10);
-  ok(searchCount > 0 && searchCount < 945, '키워드 검색 "벌타" → ' + searchCount + '문항');
+  ok(searchCount > 0 && searchCount < 865, '키워드 검색 "벌타" → ' + searchCount + '문항');
   ok(qa(p, '#bankList .bCard').every(c => /벌타/.test(BY_ID[c.dataset.id]._search)), '검색 결과가 모두 "벌타" 포함');
   click(p, '#btnSearchClear');
-  includes(txt(p, '#searchInfo'), '검색 결과 945문항', '검색 지우기 → 전체 945');
+  includes(txt(p, '#searchInfo'), '검색 결과 865문항', '검색 지우기 → 전체 865');
   // 오답 노트 모드
   click(p, '#modeChips [data-mode="wrong"]');
   const wrongCards = qa(p, '#bankList .bCard');
@@ -345,7 +411,7 @@ function answerLockWrong(p) {
   click(p, '#btnTimeAttack');
   ok(!q(p, '#modalTA').classList.contains('hidden'), '타임어택 모달 열림');
   ok(!q(p, '#taStartPanel').classList.contains('hidden'), '타임어택 시작 패널 표시');
-  includes(txt(p, '#taPoolInfo'), 'OX 318문항', '출제 범위 OX 318문항');
+  includes(txt(p, '#taPoolInfo'), 'OX 315문항', '출제 범위 OX 315문항');
   click(p, '#btnTAStart');
   ok(!q(p, '#taGame').classList.contains('hidden'), '타임어택 게임 화면 표시');
   ok(parseInt(txt(p, '#taTime'), 10) > 50, '타이머 60초 시작 (' + txt(p, '#taTime') + ')');
@@ -531,7 +597,7 @@ function answerLockWrong(p) {
   click(p, '#btnTrackSheet');
   ok(!q(p, '#sheetTrack').classList.contains('hidden'), '분야 선택 시트 열림');
   eq(qa(p, '#sheetTrackList .sheetTrackBtn').length, 7, '분야 시트 7개(전체+6트랙)');
-  includes(q(p, '#sheetTrackList').textContent, '450문항', '지도사 2급 450문항 표시');
+  includes(q(p, '#sheetTrackList').textContent, '375문항', '지도사 2급 375문항 표시');
   includes(q(p, '#sheetTrackList').textContent, '파크골프 지도사 1급', '지도사 1급 항목');
   includes(q(p, '#sheetTrackList').textContent, '노인스포츠지도사', '노인스포츠지도사 항목');
   click(p, '#sheetTrackList [data-ltrk="life"]');
@@ -542,7 +608,7 @@ function answerLockWrong(p) {
   ok(dLife.ids.every(id => BY_ID[id].tr === 'life'), '생활 트랙 큐는 생활 문항만');
   eq(BY_ID[dLife.ids[0]].type, 'ox', '생활 트랙 첫 문제 OX');
   includes(txt(p, '#trackPillText'), '생활스포츠지도사 2급', '상단 분야 칩 표시');
-  includes(txt(p, '#trackInfo'), '생활스포츠지도사 2급 · 15문항', '분야 정보 표시');
+  includes(txt(p, '#trackInfo'), '생활스포츠지도사 2급 · 14문항', '분야 정보 표시');
   includes(txt(p, '#trackInfo'), '자체 핵심 연습', '국가자격 자체 연습 안내');
   ok(!q(p, '#qCard .js-src-badge').classList.contains('hidden'), '국가자격 문제 "자체 핵심 연습 · 저작권 준수" 배지 표시');
   eq(txt(p, '#qCard .js-num-badge'), '1 / 10', '생활 트랙 진행 1 / 10');
@@ -565,7 +631,7 @@ function answerLockWrong(p) {
   eq(S(p).streak.last, W.PGLQ.todayStr(), '스트릭 마지막 날짜 오늘');
   eq(S(p).streak.best, 4, '최고 스트릭 4일');
   includes(txt(p, '#streakTxt'), '🔥 4일째', '스트릭 표시 4일째');
-  // 목표(10) 달성까지: 생활 트랙은 15문항 풀에서 반복되므로 10문제 채우기
+  // 목표(10) 달성까지: 생활 트랙은 14문항 풀에서 반복되므로 10문제 채우기
   let guard = 0;
   while (curDaily(p).done < 10 && guard++ < 20) {
     if (!q(p, '#unlockBar').classList.contains('ready')) answerLockCorrect(p);
@@ -616,6 +682,59 @@ function answerLockWrong(p) {
   } else {
     console.log('  [SKIP] downloads/parkgolf-lockquiz.html 없음');
   }
+
+  /* ---------- 15. 해설·모범 답안 읽어주기 (네이티브 TTS) ---------- */
+  console.log('== 15. 해설 · 모범 답안 읽어주기 ==');
+  const p4 = newPage();
+  await sleep(60);
+  const W4 = p4.window, I4 = W4.PGLQ._internals;
+  eq(p4.errors.length, 0, '읽어주기 테스트 페이지 JS 오류 0건 ' + JSON.stringify(p4.errors));
+  const calls4 = [];
+  W4.Capacitor = { Plugins: { TextToSpeech: {
+    speak(o) { calls4.push(o); return Promise.resolve(); },
+    stop() { return Promise.resolve(); }
+  } } };
+  // 잠금 카드: OX 답하면 해설 읽기 버튼 표시
+  const ox4 = answerLockCorrect(p4);
+  ok(!q(p4, '#qCard .js-fb-speak').classList.contains('hidden'), 'OX 피드백에 해설 읽기 버튼 표시');
+  eq(txt(p4, '#qCard .js-fb-speak'), '🔊 해설 듣기', 'OX 해설 읽기 버튼 라벨');
+  click(p4, '#qCard .js-fb-speak'); await sleep(10);
+  eq(calls4.length, 1, '해설 읽기 → 네이티브 TTS speak 호출');
+  const fbTxt = (calls4[0] && calls4[0].text) || '';
+  includes(fbTxt, ox4.q, '해설 읽기에 질문 포함');
+  includes(fbTxt, '정답은 ' + (ox4.a ? '오' : '엑스') + '예요', '해설 읽기에 정답 포함');
+  includes(fbTxt, ox4.exp.slice(0, 10), '해설 읽기에 해설 포함');
+  // 구술 모범 답안: HTML <b>·<br> 제거하고 읽기
+  const oral4 = I4.ITEMS.find(x => x.type === 'oral' && /<b>/.test(x.a || ''));
+  ok(!!oral4, 'HTML 강조가 있는 구술 문항 존재');
+  W4.PGLQ.openPractice([oral4.id], 0, '구술 읽기 테스트');
+  click(p4, '#practiceCard .js-show-oral');
+  ok(!q(p4, '#practiceCard .js-fb-speak').classList.contains('hidden'), '구술 피드백에 모범 답안 읽기 버튼 표시');
+  eq(txt(p4, '#practiceCard .js-fb-speak'), '🔊 모범 답안 듣기', '구술 모범 답안 읽기 버튼 라벨');
+  calls4.length = 0;
+  click(p4, '#practiceCard .js-fb-speak'); await sleep(10);
+  eq(calls4.length, 1, '모범 답안 읽기 → 네이티브 TTS speak 호출');
+  const oralTxt = (calls4[0] && calls4[0].text) || '';
+  includes(oralTxt, '모범 답안', '모범 답안 읽기 텍스트');
+  includes(oralTxt, '출제 포인트', '출제 포인트 읽기 포함');
+  ok(oralTxt.indexOf('<') < 0 && oralTxt.indexOf('&lt;') < 0, '모범 답안 읽기에서 HTML 태그 제거');
+  ok(oralTxt.indexOf('🎯') < 0, '모범 답안 읽기에서 이모지 제거');
+  ok(oralTxt.length > 80, '모범 답안 읽기 텍스트 길이 충분 (' + oralTxt.length + ')');
+  // 문제은행 목록의 읽기 버튼 · 펼친 해설 듣기 버튼
+  click(p4, '#btnPracticeClose');
+  click(p4, '.tabBtn[data-tab="review"]');
+  calls4.length = 0;
+  const firstSpeak = q(p4, '#bankList .bCard button[data-act="speak"]');
+  ok(!!firstSpeak, '문제은행 카드에 읽기 버튼 존재');
+  click(p4, firstSpeak); await sleep(10);
+  ok(calls4.length === 1 && calls4[0].text.length > 0, '목록 읽기 → 네이티브 TTS speak 호출');
+  click(p4, '#bankList .bCard button[data-act="expand"]');
+  const sd = q(p4, '#bankList .bCard button[data-act="speak-detail"]');
+  ok(!!sd, '펼친 해설에 문제·해설 듣기 버튼 존재');
+  calls4.length = 0;
+  click(p4, sd); await sleep(10);
+  ok(calls4.length === 1 && calls4[0].text.length > 20, '문제·해설 듣기 → 네이티브 TTS speak 호출');
+  p4.dom.window.close();
 
   console.log('\n================ 테스트 결과 ================');
   console.log(`PASS ${pass} / FAIL ${fail}`);
