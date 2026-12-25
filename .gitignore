@@ -10,3 +10,9 @@ __pycache__/
 .vscode/
 .idea/
 screenshots/*.tmp.png
+
+# 서명 키·비밀번호 — 절대 GitHub에 올리지 마세요!
+*.keystore
+*.jks
+keystore.properties
+android/key.properties
